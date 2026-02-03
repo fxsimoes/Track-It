@@ -2,12 +2,14 @@ import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import SessionScreen from "@/screens/SessionScreen";
+import TrackDetailScreen from "@/screens/TrackDetailScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Habit } from "@/types/habit";
 
 export type RootStackParamList = {
   Main: undefined;
   Session: { habit: Habit };
+  TrackDetail: { habitId: string };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -29,6 +31,14 @@ export default function RootStackNavigator() {
           presentation: "fullScreenModal",
           headerShown: false,
           animation: "fade",
+        }}
+      />
+      <Stack.Screen
+        name="TrackDetail"
+        component={TrackDetailScreen}
+        options={{
+          headerTitle: "Track Details",
+          animation: "slide_from_right",
         }}
       />
     </Stack.Navigator>

@@ -15,6 +15,7 @@ import { X, Pause, Play, Check } from "lucide-react-native";
 
 import { ThemedText } from "@/components/ThemedText";
 import { CircularProgress } from "@/components/CircularProgress";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import { Habit, TrackType, Session } from "@/types/habit";
 import { getHabits, saveHabits, saveSession, updateStats, isToday } from "@/lib/storage";
 import { Gradients, BorderRadius, Spacing, Colors } from "@/constants/theme";
@@ -53,6 +54,7 @@ export default function SessionScreen() {
 
   const [isRunning, setIsRunning] = useState(true);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<Date>(new Date());
 
@@ -95,7 +97,13 @@ export default function SessionScreen() {
     setIsRunning(!isRunning);
   };
 
-  const handleFinish = async () => {
+  const handleFinishPress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setShowConfirmModal(true);
+  };
+
+  const handleConfirmFinish = async () => {
+    setShowConfirmModal(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setIsRunning(false);
 
@@ -134,6 +142,10 @@ export default function SessionScreen() {
     await updateStats(session);
 
     navigation.goBack();
+  };
+
+  const handleCancelFinish = () => {
+    setShowConfirmModal(false);
   };
 
   const handleClose = () => {
@@ -210,41 +222,45 @@ export default function SessionScreen() {
             onPress={handleToggle}
             onPressIn={handlePauseButtonPressIn}
             onPressOut={handlePauseButtonPressOut}
-            style={[styles.controlButton, pauseButtonAnimatedStyle]}
+            style={[styles.controlButton, styles.pauseButton, pauseButtonAnimatedStyle]}
             testID="toggle-session-button"
           >
-            <LinearGradient
-              colors={gradient as [string, string]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.controlButtonGradient}
-            >
-              {isRunning ? (
-                <>
-                  <Pause size={28} color="#FFFFFF" fill="#FFFFFF" />
-                  <ThemedText style={styles.controlButtonText}>PAUSE</ThemedText>
-                </>
-              ) : (
-                <>
-                  <Play size={28} color="#FFFFFF" fill="#FFFFFF" />
-                  <ThemedText style={styles.controlButtonText}>RESUME</ThemedText>
-                </>
-              )}
-            </LinearGradient>
+            {isRunning ? (
+              <>
+                <Pause size={24} color="#FFFFFF" fill="#FFFFFF" />
+                <ThemedText style={styles.controlButtonText}>PAUSE</ThemedText>
+              </>
+            ) : (
+              <>
+                <Play size={24} color="#FFFFFF" fill="#FFFFFF" />
+                <ThemedText style={styles.controlButtonText}>RESUME</ThemedText>
+              </>
+            )}
           </AnimatedPressable>
 
           <AnimatedPressable
-            onPress={handleFinish}
+            onPress={handleFinishPress}
             onPressIn={handleFinishButtonPressIn}
             onPressOut={handleFinishButtonPressOut}
-            style={[styles.finishButton, finishButtonAnimatedStyle]}
+            style={[styles.controlButton, styles.finishButton, finishButtonAnimatedStyle]}
             testID="finish-session-button"
           >
             <Check size={24} color="#FFFFFF" strokeWidth={3} />
-            <ThemedText style={styles.finishButtonText}>FINISH</ThemedText>
+            <ThemedText style={styles.controlButtonText}>FINISH</ThemedText>
           </AnimatedPressable>
         </View>
       </View>
+
+      <ConfirmModal
+        visible={showConfirmModal}
+        title="Finish Session?"
+        message={`You've been working for ${formatTime(elapsedSeconds)}. Are you sure you want to end this session?`}
+        confirmText="Yes, Finish"
+        cancelText="Keep Going"
+        onConfirm={handleConfirmFinish}
+        onCancel={handleCancelFinish}
+        confirmColor={Colors.dark.success}
+      />
     </LinearGradient>
   );
 }
@@ -262,7 +278,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: BorderRadius.full,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -294,41 +310,34 @@ const styles = StyleSheet.create({
   buttonRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   controlButton: {
     flex: 1,
-    height: 60,
+    height: 56,
     borderRadius: BorderRadius.full,
-    overflow: "hidden",
-  },
-  controlButtonGradient: {
-    flex: 1,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
-  controlButtonText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    letterSpacing: 1,
+  pauseButton: {
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.3)",
   },
   finishButton: {
-    flex: 1,
-    height: 60,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    backgroundColor: Colors.dark.success,
-    borderRadius: BorderRadius.full,
+    backgroundColor: "#22C55E",
+    shadowColor: "#22C55E",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 8,
   },
-  finishButtonText: {
-    fontSize: 16,
+  controlButtonText: {
+    fontSize: 15,
     fontWeight: "700",
     color: "#FFFFFF",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
 });

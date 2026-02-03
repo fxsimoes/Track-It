@@ -1,16 +1,29 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
-import { Dumbbell, Brain, Home } from "lucide-react-native";
-import Animated, { FadeInRight } from "react-native-reanimated";
+import { StyleSheet, View, Pressable } from "react-native";
+import { Dumbbell, Brain, Home, ChevronRight } from "lucide-react-native";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import Animated, {
+  FadeInRight,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Habit, TrackType } from "@/types/habit";
 import { Gradients, BorderRadius, Spacing, Colors } from "@/constants/theme";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 interface TrackStatRowProps {
   habit: Habit;
   delay?: number;
 }
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 function getIcon(icon: string, size: number = 24) {
   const color = "#FFFFFF";
@@ -40,22 +53,47 @@ function getGradientColor(track: TrackType): string {
 }
 
 export function TrackStatRow({ habit, delay = 0 }: TrackStatRowProps) {
+  const navigation = useNavigation<NavigationProp>();
   const color = getGradientColor(habit.track);
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = () => {
+    scale.value = withSpring(0.98);
+  };
+
+  const handlePressOut = () => {
+    scale.value = withSpring(1);
+  };
+
+  const handlePress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    navigation.navigate("TrackDetail", { habitId: habit.id });
+  };
 
   return (
-    <Animated.View
-      entering={FadeInRight.delay(delay).duration(400).springify()}
-      style={styles.container}
-    >
-      <View style={[styles.iconContainer, { backgroundColor: color }]}>
-        {getIcon(habit.icon, 20)}
-      </View>
-      <View style={styles.content}>
-        <ThemedText style={styles.name}>{habit.name}</ThemedText>
-        <ThemedText style={styles.stats}>
-          {habit.totalMinutes} min | {habit.totalSessions} sessions
-        </ThemedText>
-      </View>
+    <Animated.View entering={FadeInRight.delay(delay).duration(400).springify()}>
+      <AnimatedPressable
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={[styles.container, animatedStyle]}
+        testID={`track-stat-${habit.id}`}
+      >
+        <View style={[styles.iconContainer, { backgroundColor: color }]}>
+          {getIcon(habit.icon, 20)}
+        </View>
+        <View style={styles.content}>
+          <ThemedText style={styles.name}>{habit.name}</ThemedText>
+          <ThemedText style={styles.stats}>
+            {habit.totalMinutes} min | {habit.totalSessions} sessions
+          </ThemedText>
+        </View>
+        <ChevronRight size={20} color={Colors.dark.textSecondary} />
+      </AnimatedPressable>
     </Animated.View>
   );
 }
