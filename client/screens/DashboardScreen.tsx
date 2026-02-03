@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { StyleSheet, View, FlatList, RefreshControl } from "react-native";
+import { StyleSheet, View, ScrollView, RefreshControl, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -13,6 +13,8 @@ import { Habit } from "@/types/habit";
 import { getHabits } from "@/lib/storage";
 import { Colors, Spacing } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -46,24 +48,26 @@ export default function DashboardScreen() {
     navigation.navigate("Session", { habit });
   };
 
-  const renderItem = ({ item, index }: { item: Habit; index: number }) => (
-    <Animated.View entering={FadeInDown.delay(index * 100).springify()}>
-      <HabitCard habit={item} onPress={() => handleHabitPress(item)} />
-    </Animated.View>
-  );
+  const handleCountdownPress = (habit: Habit, minutes: number) => {
+    navigation.navigate("Session", { habit, countdownMinutes: minutes });
+  };
+
+  const availableHeight = SCREEN_HEIGHT - headerHeight - tabBarHeight - 100;
+  const cardSpacing = Math.min(Spacing["2xl"], availableHeight * 0.06);
 
   return (
-    <FlatList
+    <ScrollView
       style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}
-      contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.xl,
-        paddingBottom: tabBarHeight + Spacing.xl,
-        paddingHorizontal: Spacing.lg,
-      }}
+      contentContainerStyle={[
+        styles.contentContainer,
+        {
+          paddingTop: headerHeight + Spacing.lg,
+          paddingBottom: tabBarHeight + Spacing.xl,
+          paddingHorizontal: Spacing.lg,
+          minHeight: SCREEN_HEIGHT,
+        }
+      ]}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
-      data={habits}
-      keyExtractor={(item) => item.id}
-      renderItem={renderItem}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -71,15 +75,30 @@ export default function DashboardScreen() {
           tintColor={Colors.dark.text}
         />
       }
-      ListHeaderComponent={
-        <View style={styles.header}>
-          <ThemedText style={styles.subtitle}>
-            Track your daily habits
-          </ThemedText>
-        </View>
-      }
       showsVerticalScrollIndicator={false}
-    />
+    >
+      <View style={styles.header}>
+        <ThemedText style={styles.subtitle}>
+          Track your daily habits
+        </ThemedText>
+      </View>
+
+      <View style={styles.habitsContainer}>
+        {habits.map((habit, index) => (
+          <Animated.View 
+            key={habit.id}
+            entering={FadeInDown.delay(index * 100).springify()}
+            style={{ marginBottom: cardSpacing }}
+          >
+            <HabitCard 
+              habit={habit} 
+              onPress={() => handleHabitPress(habit)}
+              onCountdownPress={(minutes) => handleCountdownPress(habit, minutes)}
+            />
+          </Animated.View>
+        ))}
+      </View>
+    </ScrollView>
   );
 }
 
@@ -87,12 +106,20 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  contentContainer: {
+    flexGrow: 1,
+  },
   header: {
-    marginBottom: Spacing["2xl"],
+    marginBottom: Spacing.xl,
     alignItems: "center",
   },
   subtitle: {
     fontSize: 16,
     color: Colors.dark.textSecondary,
+  },
+  habitsContainer: {
+    flex: 1,
+    justifyContent: "center",
+    paddingVertical: Spacing.lg,
   },
 });

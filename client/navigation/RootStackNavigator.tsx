@@ -8,7 +8,7 @@ import { Habit } from "@/types/habit";
 
 export type RootStackParamList = {
   Main: undefined;
-  Session: { habit: Habit };
+  Session: { habit: Habit; countdownMinutes?: number };
   TrackDetail: { habitId: string };
 };
 

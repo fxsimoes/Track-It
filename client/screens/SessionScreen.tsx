@@ -21,7 +21,7 @@ import { getHabits, saveHabits, saveSession, updateStats, isToday } from "@/lib/
 import { Gradients, BorderRadius, Spacing, Colors } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 type SessionRouteProp = RouteProp<RootStackParamList, "Session">;
 
@@ -41,8 +41,8 @@ function getGradient(track: TrackType): string[] {
 }
 
 function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
+  const mins = Math.floor(Math.abs(seconds) / 60);
+  const secs = Math.abs(seconds) % 60;
   return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
@@ -57,11 +57,16 @@ export default function SessionScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const route = useRoute<SessionRouteProp>();
-  const { habit } = route.params;
+  const { habit, countdownMinutes } = route.params;
 
+  const isCountdown = countdownMinutes !== undefined && countdownMinutes > 0;
+  const initialSeconds = isCountdown ? countdownMinutes * 60 : 0;
+  
   const [isRunning, setIsRunning] = useState(true);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [remainingSeconds, setRemainingSeconds] = useState(initialSeconds);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [countdownComplete, setCountdownComplete] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<Date>(new Date());
 
@@ -87,9 +92,24 @@ export default function SessionScreen() {
     if (isRunning) {
       intervalRef.current = setInterval(() => {
         setElapsedSeconds((prev) => prev + 1);
+        if (isCountdown) {
+          setRemainingSeconds((prev) => {
+            if (prev <= 1) {
+              if (intervalRef.current) {
+                clearInterval(intervalRef.current);
+              }
+              setCountdownComplete(true);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              return 0;
+            }
+            return prev - 1;
+          });
+        }
       }, 1000);
-    } else if (intervalRef.current) {
-      clearInterval(intervalRef.current);
+    } else {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
     }
 
     return () => {
@@ -97,10 +117,10 @@ export default function SessionScreen() {
         clearInterval(intervalRef.current);
       }
     };
-  }, [isRunning]);
+  }, [isRunning, isCountdown]);
 
   const handleToggle = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsRunning(!isRunning);
   };
 
@@ -110,43 +130,48 @@ export default function SessionScreen() {
   };
 
   const handleConfirmFinish = async () => {
-    setShowConfirmModal(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setIsRunning(false);
+    setShowConfirmModal(false);
 
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
     }
 
-    const session: Session = {
+    const minutes = Math.ceil(elapsedSeconds / 60);
+    const sessionDate = startTimeRef.current.toISOString().split("T")[0];
+
+    const newSession: Session = {
       id: Date.now().toString(),
       habitId: habit.id,
       startTime: startTimeRef.current.toISOString(),
       endTime: new Date().toISOString(),
-      durationSeconds: elapsedSeconds,
-      completed: true,
+      durationMinutes: minutes,
+      date: sessionDate,
     };
 
-    await saveSession(session);
+    await saveSession(newSession);
 
     const habits = await getHabits();
-    const habitIndex = habits.findIndex((h) => h.id === habit.id);
+    const updatedHabits = habits.map((h) => {
+      if (h.id === habit.id) {
+        const wasActiveToday = h.lastActiveDate && isToday(new Date(h.lastActiveDate));
+        const wasActiveYesterday = h.lastActiveDate && 
+          new Date(h.lastActiveDate).toDateString() === 
+          new Date(Date.now() - 86400000).toDateString();
 
-    if (habitIndex !== -1) {
-      const updatedHabit = { ...habits[habitIndex] };
-      updatedHabit.totalMinutes += Math.floor(elapsedSeconds / 60);
-      updatedHabit.totalSessions += 1;
-
-      if (!isToday(updatedHabit.lastSessionDate)) {
-        updatedHabit.streak += 1;
+        return {
+          ...h,
+          totalSessions: h.totalSessions + 1,
+          totalMinutes: h.totalMinutes + minutes,
+          lastActiveDate: new Date().toISOString(),
+          streak: wasActiveYesterday && !wasActiveToday ? h.streak + 1 : wasActiveToday ? h.streak : 1,
+        };
       }
-      updatedHabit.lastSessionDate = new Date().toISOString();
+      return h;
+    });
 
-      habits[habitIndex] = updatedHabit;
-      await saveHabits(habits);
-    }
-
-    await updateStats(session);
+    await saveHabits(updatedHabits);
+    await updateStats(minutes);
 
     navigation.goBack();
   };
@@ -191,7 +216,10 @@ export default function SessionScreen() {
     finishButtonScale.value = withSpring(1, { damping: 15, stiffness: 200 });
   };
 
-  const progress = Math.min(elapsedSeconds / 3600, 1);
+  const displayTime = isCountdown ? remainingSeconds : elapsedSeconds;
+  const progress = isCountdown 
+    ? (initialSeconds - remainingSeconds) / initialSeconds
+    : Math.min(elapsedSeconds / 3600, 1);
 
   return (
     <LinearGradient
@@ -199,21 +227,37 @@ export default function SessionScreen() {
       locations={[0, 0.6, 1]}
       style={styles.container}
     >
-      <View style={[styles.header, { paddingTop: insets.top + Spacing.md }]}>
+      <View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}>
         <Pressable
           onPress={handleClose}
           style={styles.closeButton}
           hitSlop={{ top: 20, bottom: 20, left: 20, right: 20 }}
           testID="close-session-button"
         >
-          <X size={28} color="#FFFFFF" strokeWidth={2.5} />
+          <X size={24} color="#FFFFFF" strokeWidth={2.5} />
         </Pressable>
+        
+        {isCountdown ? (
+          <View style={styles.countdownBadge}>
+            <ThemedText style={styles.countdownBadgeText}>
+              {countdownMinutes} min countdown
+            </ThemedText>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.content}>
-        <Animated.View style={pulseAnimatedStyle}>
-          <CircularProgress progress={progress} color={gradient[1]}>
-            <ThemedText style={styles.timer}>{formatTime(elapsedSeconds)}</ThemedText>
+        <Animated.View style={[styles.progressWrapper, pulseAnimatedStyle]}>
+          <CircularProgress 
+            progress={progress} 
+            color={countdownComplete ? Colors.dark.success : gradient[1]}
+          >
+            <ThemedText style={[
+              styles.timer,
+              countdownComplete && styles.timerComplete
+            ]}>
+              {formatTime(displayTime)}
+            </ThemedText>
             <ThemedText style={styles.habitName}>{habit.name}</ThemedText>
           </CircularProgress>
         </Animated.View>
@@ -228,7 +272,7 @@ export default function SessionScreen() {
         </View>
       </View>
 
-      <View style={[styles.controls, { paddingBottom: insets.bottom + Spacing.xl }]}>
+      <View style={[styles.controls, { paddingBottom: insets.bottom + Spacing.lg }]}>
         <View style={styles.buttonRow}>
           <AnimatedPressable
             onPress={handleToggle}
@@ -239,12 +283,12 @@ export default function SessionScreen() {
           >
             {isRunning ? (
               <>
-                <Pause size={24} color="#FFFFFF" fill="#FFFFFF" />
+                <Pause size={22} color="#FFFFFF" fill="#FFFFFF" />
                 <ThemedText style={styles.controlButtonText}>PAUSE</ThemedText>
               </>
             ) : (
               <>
-                <Play size={24} color="#FFFFFF" fill="#FFFFFF" />
+                <Play size={22} color="#FFFFFF" fill="#FFFFFF" />
                 <ThemedText style={styles.controlButtonText}>RESUME</ThemedText>
               </>
             )}
@@ -257,7 +301,7 @@ export default function SessionScreen() {
             style={[styles.controlButton, styles.finishButton, finishButtonAnimatedStyle]}
             testID="finish-session-button"
           >
-            <Check size={24} color="#FFFFFF" strokeWidth={3} />
+            <Check size={22} color="#FFFFFF" strokeWidth={3} />
             <ThemedText style={styles.controlButtonText}>FINISH</ThemedText>
           </AnimatedPressable>
         </View>
@@ -283,30 +327,51 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
-    justifyContent: "flex-start",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: Spacing.lg,
+    zIndex: 10,
   },
   closeButton: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     borderRadius: BorderRadius.full,
     backgroundColor: "rgba(0, 0, 0, 0.4)",
     justifyContent: "center",
     alignItems: "center",
   },
+  countdownBadge: {
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
+  },
+  countdownBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "rgba(255, 255, 255, 0.8)",
+  },
   content: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+  },
+  progressWrapper: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   timer: {
-    fontSize: 42,
+    fontSize: 38,
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: Spacing.xs,
   },
+  timerComplete: {
+    color: Colors.dark.success,
+  },
   habitName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "600",
     color: "rgba(255, 255, 255, 0.8)",
   },
@@ -315,12 +380,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sessionDate: {
-    fontSize: 14,
+    fontSize: 13,
     color: "rgba(255, 255, 255, 0.8)",
     marginBottom: Spacing.xs,
   },
   sessionNumber: {
-    fontSize: 12,
+    fontSize: 11,
     color: "rgba(255, 255, 255, 0.5)",
   },
   controls: {
@@ -334,7 +399,7 @@ const styles = StyleSheet.create({
   },
   controlButton: {
     flex: 1,
-    height: 56,
+    height: 52,
     borderRadius: BorderRadius.full,
     flexDirection: "row",
     justifyContent: "center",
@@ -355,7 +420,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   controlButtonText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "700",
     color: "#FFFFFF",
     letterSpacing: 0.5,

@@ -11,8 +11,8 @@ import Animated, {
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
-const SIZE = Math.min(SCREEN_WIDTH * 0.65, SCREEN_HEIGHT * 0.35);
-const STROKE_WIDTH = 12;
+const SIZE = Math.min(SCREEN_WIDTH * 0.6, SCREEN_HEIGHT * 0.3, 240);
+const STROKE_WIDTH = 10;
 const RADIUS = (SIZE - STROKE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 

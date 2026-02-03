@@ -1,5 +1,5 @@
-import React from "react";
-import { StyleSheet, View, Pressable, Dimensions } from "react-native";
+import React, { useState } from "react";
+import { StyleSheet, View, Pressable, Dimensions, Modal, TextInput } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   useAnimatedStyle,
@@ -8,7 +8,7 @@ import Animated, {
   WithSpringConfig,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { Dumbbell, Brain, Home, Flame } from "lucide-react-native";
+import { Dumbbell, Brain, Home, Flame, Play, Timer } from "lucide-react-native";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Habit, TrackType } from "@/types/habit";
@@ -20,6 +20,7 @@ const CARD_WIDTH = SCREEN_WIDTH - Spacing.lg * 2;
 interface HabitCardProps {
   habit: Habit;
   onPress: () => void;
+  onCountdownPress?: (minutes: number) => void;
 }
 
 const springConfig: WithSpringConfig = {
@@ -77,7 +78,11 @@ function getTrackLabel(track: TrackType): string {
   }
 }
 
-export function HabitCard({ habit, onPress }: HabitCardProps) {
+const QUICK_TIMERS = [5, 15, 25, 30, 45, 60];
+
+export function HabitCard({ habit, onPress, onCountdownPress }: HabitCardProps) {
+  const [showTimerModal, setShowTimerModal] = useState(false);
+  const [customMinutes, setCustomMinutes] = useState("");
   const scale = useSharedValue(1);
   const gradient = getGradient(habit.track);
 
@@ -93,78 +98,164 @@ export function HabitCard({ habit, onPress }: HabitCardProps) {
     scale.value = withSpring(1, springConfig);
   };
 
-  const handlePress = () => {
+  const handleStartPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onPress();
   };
 
-  return (
-    <AnimatedPressable
-      onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      style={[styles.container, animatedStyle]}
-      testID={`habit-card-${habit.id}`}
-    >
-      <LinearGradient
-        colors={gradient as [string, string]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}
-      >
-        <View style={styles.topRow}>
-          <View style={styles.iconContainer}>{getIcon(habit.icon)}</View>
-          <View style={styles.titleContainer}>
-            <ThemedText style={styles.name}>{habit.name}</ThemedText>
-            <ThemedText style={styles.trackLabel}>{getTrackLabel(habit.track)}</ThemedText>
-          </View>
-          
-          {habit.streak > 0 ? (
-            <View style={styles.streakBadge}>
-              <Flame
-                size={18}
-                color={getStreakColor(habit.streak)}
-                fill={getStreakColor(habit.streak)}
-              />
-              <ThemedText style={styles.streakText}>{habit.streak}</ThemedText>
-            </View>
-          ) : null}
-        </View>
+  const handleTimerPress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowTimerModal(true);
+  };
 
-        <View style={styles.bottomRow}>
-          <View style={styles.statsContainer}>
-            <View style={styles.statItem}>
-              <ThemedText style={styles.statValue}>{habit.totalSessions}</ThemedText>
-              <ThemedText style={styles.statLabel}>Sessions</ThemedText>
+  const handleQuickTimer = (minutes: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setShowTimerModal(false);
+    onCountdownPress?.(minutes);
+  };
+
+  const handleCustomTimer = () => {
+    const minutes = parseInt(customMinutes, 10);
+    if (minutes > 0 && minutes <= 180) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setShowTimerModal(false);
+      setCustomMinutes("");
+      onCountdownPress?.(minutes);
+    }
+  };
+
+  return (
+    <>
+      <AnimatedPressable
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={[styles.container, animatedStyle]}
+        testID={`habit-card-${habit.id}`}
+      >
+        <LinearGradient
+          colors={gradient as [string, string]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.gradient}
+        >
+          <View style={styles.topRow}>
+            <View style={styles.iconContainer}>{getIcon(habit.icon)}</View>
+            <View style={styles.titleContainer}>
+              <ThemedText style={styles.name}>{habit.name}</ThemedText>
+              <ThemedText style={styles.trackLabel}>{getTrackLabel(habit.track)}</ThemedText>
             </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <ThemedText style={styles.statValue}>{habit.totalMinutes}</ThemedText>
-              <ThemedText style={styles.statLabel}>Minutes</ThemedText>
+            
+            {habit.streak > 0 ? (
+              <View style={styles.streakBadge}>
+                <Flame
+                  size={18}
+                  color={getStreakColor(habit.streak)}
+                  fill={getStreakColor(habit.streak)}
+                />
+                <ThemedText style={styles.streakText}>{habit.streak}</ThemedText>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.bottomRow}>
+            <View style={styles.statsContainer}>
+              <View style={styles.statItem}>
+                <ThemedText style={styles.statValue}>{habit.totalSessions}</ThemedText>
+                <ThemedText style={styles.statLabel}>Sessions</ThemedText>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statItem}>
+                <ThemedText style={styles.statValue}>{habit.totalMinutes}</ThemedText>
+                <ThemedText style={styles.statLabel}>Minutes</ThemedText>
+              </View>
+            </View>
+            
+            <View style={styles.buttonGroup}>
+              <Pressable 
+                onPress={handleTimerPress}
+                style={styles.timerButton}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Timer size={18} color="#FFFFFF" strokeWidth={2.5} />
+              </Pressable>
+              <Pressable 
+                onPress={handleStartPress}
+                style={styles.startButton}
+              >
+                <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                <ThemedText style={styles.startText}>START</ThemedText>
+              </Pressable>
             </View>
           </View>
-          <View style={styles.startButton}>
-            <ThemedText style={styles.startText}>START</ThemedText>
+        </LinearGradient>
+      </AnimatedPressable>
+
+      <Modal
+        visible={showTimerModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowTimerModal(false)}
+      >
+        <Pressable 
+          style={styles.modalOverlay}
+          onPress={() => setShowTimerModal(false)}
+        >
+          <View style={styles.modalContent} onStartShouldSetResponder={() => true}>
+            <ThemedText style={styles.modalTitle}>Set Countdown Timer</ThemedText>
+            <ThemedText style={styles.modalSubtitle}>Choose duration for {habit.name}</ThemedText>
+            
+            <View style={styles.quickTimersGrid}>
+              {QUICK_TIMERS.map((mins) => (
+                <Pressable
+                  key={mins}
+                  style={[styles.quickTimerButton, { backgroundColor: gradient[0] }]}
+                  onPress={() => handleQuickTimer(mins)}
+                >
+                  <ThemedText style={styles.quickTimerText}>{mins}</ThemedText>
+                  <ThemedText style={styles.quickTimerLabel}>min</ThemedText>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.customTimerRow}>
+              <TextInput
+                style={styles.customInput}
+                placeholder="Custom..."
+                placeholderTextColor="rgba(255,255,255,0.4)"
+                keyboardType="number-pad"
+                value={customMinutes}
+                onChangeText={setCustomMinutes}
+                maxLength={3}
+              />
+              <Pressable
+                style={[
+                  styles.customStartButton,
+                  { backgroundColor: gradient[1], opacity: customMinutes ? 1 : 0.5 }
+                ]}
+                onPress={handleCustomTimer}
+                disabled={!customMinutes}
+              >
+                <ThemedText style={styles.customStartText}>Start</ThemedText>
+              </Pressable>
+            </View>
           </View>
-        </View>
-      </LinearGradient>
-    </AnimatedPressable>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     width: CARD_WIDTH,
-    height: 130,
     borderRadius: BorderRadius.xl,
     overflow: "hidden",
-    marginBottom: Spacing.md,
     alignSelf: "center",
   },
   gradient: {
-    flex: 1,
     padding: Spacing.lg,
     justifyContent: "space-between",
+    minHeight: 140,
   },
   topRow: {
     flexDirection: "row",
@@ -213,6 +304,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginTop: Spacing.lg,
   },
   statsContainer: {
     flexDirection: "row",
@@ -236,16 +328,107 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.3)",
     marginHorizontal: Spacing.md,
   },
+  buttonGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  timerButton: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.full,
+    backgroundColor: "rgba(0, 0, 0, 0.3)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
   startButton: {
-    paddingHorizontal: Spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     backgroundColor: "rgba(255, 255, 255, 0.25)",
     borderRadius: BorderRadius.full,
+    gap: Spacing.xs,
   },
   startText: {
     fontSize: 13,
     fontWeight: "700",
     color: "#FFFFFF",
     letterSpacing: 0.5,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.lg,
+  },
+  modalContent: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: Colors.dark.backgroundCard,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    textAlign: "center",
+    marginBottom: Spacing.xs,
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: Colors.dark.textSecondary,
+    textAlign: "center",
+    marginBottom: Spacing.xl,
+  },
+  quickTimersGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    justifyContent: "center",
+    marginBottom: Spacing.lg,
+  },
+  quickTimerButton: {
+    width: 80,
+    height: 60,
+    borderRadius: BorderRadius.lg,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  quickTimerText: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  quickTimerLabel: {
+    fontSize: 11,
+    color: "rgba(255, 255, 255, 0.7)",
+  },
+  customTimerRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  customInput: {
+    flex: 1,
+    height: 48,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    borderRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.md,
+    color: "#FFFFFF",
+    fontSize: 16,
+  },
+  customStartButton: {
+    height: 48,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.lg,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  customStartText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#FFFFFF",
   },
 });
