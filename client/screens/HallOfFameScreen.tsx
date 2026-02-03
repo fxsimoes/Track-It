@@ -32,7 +32,7 @@ export default function HallOfFameScreen() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(new Date().toDateString());
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
   const loadData = useCallback(async () => {

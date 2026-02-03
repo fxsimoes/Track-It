@@ -154,7 +154,7 @@ export function HabitCard({ habit, onPress, onCountdownPress, todaySessions = 0,
             <View style={styles.statsContainer}>
               <View style={styles.statItem}>
                 <ThemedText style={styles.statValue}>{todaySessions}</ThemedText>
-                <ThemedText style={styles.statLabel}>Sessions</ThemedText>
+                <ThemedText style={styles.statLabel}>{todaySessions === 1 ? "Session" : "Sessions"}</ThemedText>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
