@@ -46,6 +46,13 @@ function formatTime(seconds: number): string {
   return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
+function formatStartTime(date: Date): string {
+  const dayName = date.toLocaleDateString("en-US", { weekday: "short" });
+  const monthDay = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return `${dayName}, ${monthDay} at ${time}`;
+}
+
 export default function SessionScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -211,9 +218,14 @@ export default function SessionScreen() {
           </CircularProgress>
         </Animated.View>
 
-        <ThemedText style={styles.sessionCount}>
-          Session #{habit.totalSessions + 1}
-        </ThemedText>
+        <View style={styles.sessionInfo}>
+          <ThemedText style={styles.sessionDate}>
+            {formatStartTime(startTimeRef.current)}
+          </ThemedText>
+          <ThemedText style={styles.sessionNumber}>
+            Session #{habit.totalSessions + 1}
+          </ThemedText>
+        </View>
       </View>
 
       <View style={[styles.controls, { paddingBottom: insets.bottom + Spacing["3xl"] }]}>
@@ -298,10 +310,18 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "rgba(255, 255, 255, 0.8)",
   },
-  sessionCount: {
-    fontSize: 16,
-    color: "rgba(255, 255, 255, 0.6)",
+  sessionInfo: {
     marginTop: Spacing["3xl"],
+    alignItems: "center",
+  },
+  sessionDate: {
+    fontSize: 16,
+    color: "rgba(255, 255, 255, 0.8)",
+    marginBottom: Spacing.xs,
+  },
+  sessionNumber: {
+    fontSize: 14,
+    color: "rgba(255, 255, 255, 0.5)",
   },
   controls: {
     alignItems: "center",

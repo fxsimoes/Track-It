@@ -50,6 +50,8 @@ export default function TrackDetailScreen() {
   const [habit, setHabit] = useState<Habit | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [currentMonth, setCurrentMonth] = useState(new Date());
 
   const loadData = useCallback(async () => {
     const [habitsData, sessionsData] = await Promise.all([
@@ -82,6 +84,30 @@ export default function TrackDetailScreen() {
   }
 
   const accentColor = getGradientColor(habit.track);
+
+  const displayedSessions = selectedDate
+    ? sessions.filter((s) => new Date(s.startTime).toDateString() === selectedDate)
+    : sessions.filter((s) => {
+        const sessionDate = new Date(s.startTime);
+        return (
+          sessionDate.getMonth() === currentMonth.getMonth() &&
+          sessionDate.getFullYear() === currentMonth.getFullYear()
+        );
+      });
+
+  const sortedSessions = [...displayedSessions].sort(
+    (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
+  );
+
+  const sessionListTitle = selectedDate
+    ? `Sessions on ${new Date(selectedDate).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })}`
+    : `Sessions in ${currentMonth.toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+      })}`;
 
   return (
     <ScrollView
@@ -137,51 +163,58 @@ export default function TrackDetailScreen() {
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(200).duration(400).springify()}>
-        <ThemedText style={styles.sectionTitle}>This Month</ThemedText>
-        <ActivityCalendar sessions={sessions} accentColor={accentColor} />
+        <ActivityCalendar
+          sessions={sessions}
+          accentColor={accentColor}
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          currentMonth={currentMonth}
+          onMonthChange={setCurrentMonth}
+        />
       </Animated.View>
 
-      {sessions.length > 0 ? (
-        <Animated.View
-          entering={FadeInDown.delay(300).duration(400).springify()}
-          style={styles.recentSection}
-        >
-          <ThemedText style={styles.sectionTitle}>Recent Sessions</ThemedText>
-          {sessions
-            .slice(-5)
-            .reverse()
-            .map((session, index) => {
-              const date = new Date(session.startTime);
-              const minutes = Math.floor(session.durationSeconds / 60);
-              return (
-                <View key={session.id} style={styles.sessionRow}>
-                  <View style={styles.sessionDate}>
-                    <ThemedText style={styles.sessionDay}>
-                      {date.toLocaleDateString("en-US", { weekday: "short" })}
-                    </ThemedText>
-                    <ThemedText style={styles.sessionDateText}>
-                      {date.toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </ThemedText>
-                  </View>
-                  <View style={styles.sessionInfo}>
-                    <ThemedText style={styles.sessionDuration}>
-                      {minutes} min
-                    </ThemedText>
-                    <ThemedText style={styles.sessionTime}>
-                      {date.toLocaleTimeString("en-US", {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                    </ThemedText>
-                  </View>
+      <Animated.View
+        entering={FadeInDown.delay(300).duration(400).springify()}
+        style={styles.recentSection}
+      >
+        <ThemedText style={styles.sectionTitle}>{sessionListTitle}</ThemedText>
+        {sortedSessions.length > 0 ? (
+          sortedSessions.map((session) => {
+            const date = new Date(session.startTime);
+            const minutes = Math.floor(session.durationSeconds / 60);
+            return (
+              <View key={session.id} style={styles.sessionRow}>
+                <View style={styles.sessionDate}>
+                  <ThemedText style={styles.sessionDay}>
+                    {date.toLocaleDateString("en-US", { weekday: "short" })}
+                  </ThemedText>
+                  <ThemedText style={styles.sessionDateText}>
+                    {date.toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </ThemedText>
                 </View>
-              );
-            })}
-        </Animated.View>
-      ) : null}
+                <View style={styles.sessionInfo}>
+                  <ThemedText style={styles.sessionDuration}>
+                    {minutes} min
+                  </ThemedText>
+                  <ThemedText style={styles.sessionTime}>
+                    {date.toLocaleTimeString("en-US", {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </ThemedText>
+                </View>
+              </View>
+            );
+          })
+        ) : (
+          <View style={styles.emptyState}>
+            <ThemedText style={styles.emptyText}>No sessions recorded</ThemedText>
+          </View>
+        )}
+      </Animated.View>
     </ScrollView>
   );
 }
@@ -278,6 +311,16 @@ const styles = StyleSheet.create({
   },
   sessionTime: {
     fontSize: 12,
+    color: Colors.dark.textSecondary,
+  },
+  emptyState: {
+    backgroundColor: Colors.dark.backgroundDefault,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.xl,
+    alignItems: "center",
+  },
+  emptyText: {
+    fontSize: 14,
     color: Colors.dark.textSecondary,
   },
 });
