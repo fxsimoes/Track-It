@@ -10,10 +10,13 @@ The application uses a monorepo structure with client code (React Native/Expo), 
 
 ## Recent Changes
 
-- **Per-habit color customization**: Each habit has its own color from an 18-color palette, customizable in Settings
-- **Boolean habit type**: "Loved Ones" habit uses tap-to-complete interface instead of timer
-- **Settings screen redesign**: Expandable habit list with color picker for each habit
-- **Hall of Fame improvements**: Filters by individual habits, calendar shows multi-habit days with stacked bars
+- **Custom habit creator/editor**: Create and edit habits with customizable name, type, icon, and color
+- **Icon picker**: 20 icons available (heart, dumbbell, brain, home, star, sparkles, zap, sun, moon, coffee, book, music, palette, target, award, flag, flame, clock, users, smile)
+- **Boolean habit toggle**: Tap check button again to undo completion
+- **Calendar boolean icons**: Small colored icons at top-left of calendar day cells for completed boolean habits (up to 3 per day)
+- **Hall of Fame dynamic filters**: Filters automatically include all habits (default + custom)
+- **Per-habit color customization**: Each habit has its own color from an 18-color palette
+- **Boolean habit type**: Daily check-in with tap-to-complete interface
 
 ## User Preferences
 
@@ -57,13 +60,15 @@ Preferred communication style: Simple, everyday language.
 
 ### Key Files
 - `client/types/habit.ts`: Habit, Session, HabitStats types and DEFAULT_HABITS
+- `client/constants/icons.ts`: ICON_MAP with 20 Lucide icons for habit customization
 - `client/context/ThemeContext.tsx`: Per-habit color management
 - `client/lib/storage.ts`: AsyncStorage operations for habits, sessions, stats
 - `client/screens/DashboardScreen.tsx`: Main screen with habit cards
-- `client/screens/SettingsScreen.tsx`: Theme and per-habit color settings
-- `client/screens/HallOfFameScreen.tsx`: Lifetime stats and calendar
-- `client/components/HabitCard.tsx`: Habit card with timed/boolean variants
-- `client/components/FilterableCalendar.tsx`: Calendar with per-habit color visualization
+- `client/screens/SettingsScreen.tsx`: Theme, habit list, and "Create New Habit" button
+- `client/screens/HabitEditorScreen.tsx`: Create/edit habit with name, type, icon, color
+- `client/screens/HallOfFameScreen.tsx`: Lifetime stats and calendar with dynamic filters
+- `client/components/HabitCard.tsx`: Habit card with timed/boolean variants using shared ICON_MAP
+- `client/components/FilterableCalendar.tsx`: Calendar with per-habit colors and boolean habit icons
 
 ### Path Aliases
 - `@/` maps to `./client/` directory
