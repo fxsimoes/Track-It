@@ -138,15 +138,14 @@ export default function SessionScreen() {
     }
 
     const minutes = Math.ceil(elapsedSeconds / 60);
-    const sessionDate = startTimeRef.current.toISOString().split("T")[0];
 
     const newSession: Session = {
       id: Date.now().toString(),
       habitId: habit.id,
       startTime: startTimeRef.current.toISOString(),
       endTime: new Date().toISOString(),
-      durationMinutes: minutes,
-      date: sessionDate,
+      durationSeconds: elapsedSeconds,
+      completed: true,
     };
 
     await saveSession(newSession);
@@ -154,16 +153,16 @@ export default function SessionScreen() {
     const habits = await getHabits();
     const updatedHabits = habits.map((h) => {
       if (h.id === habit.id) {
-        const wasActiveToday = h.lastActiveDate && isToday(new Date(h.lastActiveDate));
-        const wasActiveYesterday = h.lastActiveDate && 
-          new Date(h.lastActiveDate).toDateString() === 
+        const wasActiveToday = h.lastSessionDate && isToday(h.lastSessionDate);
+        const wasActiveYesterday = h.lastSessionDate && 
+          new Date(h.lastSessionDate).toDateString() === 
           new Date(Date.now() - 86400000).toDateString();
 
         return {
           ...h,
           totalSessions: h.totalSessions + 1,
           totalMinutes: h.totalMinutes + minutes,
-          lastActiveDate: new Date().toISOString(),
+          lastSessionDate: new Date().toISOString(),
           streak: wasActiveYesterday && !wasActiveToday ? h.streak + 1 : wasActiveToday ? h.streak : 1,
         };
       }
@@ -171,7 +170,7 @@ export default function SessionScreen() {
     });
 
     await saveHabits(updatedHabits);
-    await updateStats(minutes);
+    await updateStats(newSession);
 
     navigation.goBack();
   };

@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
   modalContent: {
     width: "100%",
     maxWidth: 340,
-    backgroundColor: Colors.dark.backgroundCard,
+    backgroundColor: Colors.dark.backgroundDefault,
     borderRadius: BorderRadius.xl,
     padding: Spacing.xl,
   },
