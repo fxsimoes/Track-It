@@ -9,7 +9,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { BorderRadius, Spacing } from "@/constants/theme";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const CARD_SIZE = (SCREEN_WIDTH - Spacing.lg * 3) / 2;
+const CARD_SIZE = (SCREEN_WIDTH - Spacing.lg * 2 - Spacing.md) / 2;
 
 interface StatCardProps {
   value: number;
@@ -49,26 +49,26 @@ export function StatCard({
 const styles = StyleSheet.create({
   container: {
     width: CARD_SIZE,
-    height: CARD_SIZE,
-    borderRadius: BorderRadius["3xl"],
+    height: CARD_SIZE * 0.85,
+    borderRadius: BorderRadius.xl,
     overflow: "hidden",
   },
   gradient: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.lg,
+    padding: Spacing.md,
   },
   value: {
-    fontSize: 42,
+    fontSize: 32,
     fontWeight: "700",
     color: "#FFFFFF",
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   label: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: "500",
-    color: "rgba(255, 255, 255, 0.8)",
+    color: "rgba(255, 255, 255, 0.85)",
     textAlign: "center",
   },
 });

@@ -15,7 +15,7 @@ import { Habit, TrackType } from "@/types/habit";
 import { Gradients, BorderRadius, Spacing, Colors } from "@/constants/theme";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const CARD_WIDTH = SCREEN_WIDTH * 0.9;
+const CARD_WIDTH = SCREEN_WIDTH - Spacing.lg * 2;
 
 interface HabitCardProps {
   habit: Habit;
@@ -44,7 +44,7 @@ function getGradient(track: TrackType): string[] {
   }
 }
 
-function getIcon(icon: string, size: number = 36) {
+function getIcon(icon: string, size: number = 28) {
   const color = "#FFFFFF";
   switch (icon) {
     case "dumbbell":
@@ -86,7 +86,7 @@ export function HabitCard({ habit, onPress }: HabitCardProps) {
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.95, springConfig);
+    scale.value = withSpring(0.97, springConfig);
   };
 
   const handlePressOut = () => {
@@ -114,11 +114,15 @@ export function HabitCard({ habit, onPress }: HabitCardProps) {
       >
         <View style={styles.topRow}>
           <View style={styles.iconContainer}>{getIcon(habit.icon)}</View>
+          <View style={styles.titleContainer}>
+            <ThemedText style={styles.name}>{habit.name}</ThemedText>
+            <ThemedText style={styles.trackLabel}>{getTrackLabel(habit.track)}</ThemedText>
+          </View>
           
           {habit.streak > 0 ? (
             <View style={styles.streakBadge}>
               <Flame
-                size={20}
+                size={18}
                 color={getStreakColor(habit.streak)}
                 fill={getStreakColor(habit.streak)}
               />
@@ -127,20 +131,17 @@ export function HabitCard({ habit, onPress }: HabitCardProps) {
           ) : null}
         </View>
 
-        <View style={styles.content}>
-          <ThemedText style={styles.name}>{habit.name}</ThemedText>
-          <ThemedText style={styles.trackLabel}>{getTrackLabel(habit.track)}</ThemedText>
-        </View>
-
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <ThemedText style={styles.statValue}>{habit.totalSessions}</ThemedText>
-            <ThemedText style={styles.statLabel}>Sessions</ThemedText>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <ThemedText style={styles.statValue}>{habit.totalMinutes}</ThemedText>
-            <ThemedText style={styles.statLabel}>Minutes</ThemedText>
+        <View style={styles.bottomRow}>
+          <View style={styles.statsContainer}>
+            <View style={styles.statItem}>
+              <ThemedText style={styles.statValue}>{habit.totalSessions}</ThemedText>
+              <ThemedText style={styles.statLabel}>Sessions</ThemedText>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <ThemedText style={styles.statValue}>{habit.totalMinutes}</ThemedText>
+              <ThemedText style={styles.statLabel}>Minutes</ThemedText>
+            </View>
           </View>
           <View style={styles.startButton}>
             <ThemedText style={styles.startText}>START</ThemedText>
@@ -154,95 +155,97 @@ export function HabitCard({ habit, onPress }: HabitCardProps) {
 const styles = StyleSheet.create({
   container: {
     width: CARD_WIDTH,
-    height: 180,
+    height: 130,
     borderRadius: BorderRadius.xl,
     overflow: "hidden",
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
     alignSelf: "center",
   },
   gradient: {
     flex: 1,
-    padding: Spacing.xl,
+    padding: Spacing.lg,
     justifyContent: "space-between",
   },
   topRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
+    alignItems: "center",
   },
   iconContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: BorderRadius.lg,
+    width: 48,
+    height: 48,
+    borderRadius: BorderRadius.md,
     backgroundColor: "rgba(255, 255, 255, 0.2)",
     justifyContent: "center",
     alignItems: "center",
+  },
+  titleContainer: {
+    flex: 1,
+    marginLeft: Spacing.md,
+  },
+  name: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  trackLabel: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: "rgba(255, 255, 255, 0.75)",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginTop: 2,
   },
   streakBadge: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "rgba(0, 0, 0, 0.3)",
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.full,
   },
   streakText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    marginLeft: Spacing.xs,
-  },
-  content: {
-    marginTop: Spacing.md,
-  },
-  name: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    marginBottom: Spacing.xs,
-  },
-  trackLabel: {
     fontSize: 14,
-    fontWeight: "500",
-    color: "rgba(255, 255, 255, 0.75)",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    marginLeft: 4,
   },
-  statsRow: {
+  bottomRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: Spacing.md,
+    justifyContent: "space-between",
+  },
+  statsContainer: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   statItem: {
     alignItems: "center",
   },
   statValue: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "700",
     color: "#FFFFFF",
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: "rgba(255, 255, 255, 0.7)",
-    marginTop: 2,
   },
   statDivider: {
     width: 1,
-    height: 30,
+    height: 24,
     backgroundColor: "rgba(255, 255, 255, 0.3)",
-    marginHorizontal: Spacing.lg,
+    marginHorizontal: Spacing.md,
   },
   startButton: {
-    marginLeft: "auto",
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
     backgroundColor: "rgba(255, 255, 255, 0.25)",
     borderRadius: BorderRadius.full,
   },
   startText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "700",
     color: "#FFFFFF",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
 });

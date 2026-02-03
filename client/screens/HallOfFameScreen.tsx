@@ -49,7 +49,7 @@ export default function HallOfFameScreen() {
     <ScrollView
       style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}
       contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.xl,
+        paddingTop: headerHeight + Spacing.lg,
         paddingBottom: tabBarHeight + Spacing.xl,
         paddingHorizontal: Spacing.lg,
       }}
@@ -115,25 +115,25 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    marginBottom: Spacing["2xl"],
+    marginBottom: Spacing.xl,
     alignItems: "center",
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 15,
     color: Colors.dark.textSecondary,
   },
   statsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    gap: Spacing.lg,
-    marginBottom: Spacing["3xl"],
+    rowGap: Spacing.md,
+    marginBottom: Spacing["2xl"],
   },
   trackSection: {
-    marginTop: Spacing.lg,
+    marginTop: Spacing.md,
   },
   sectionTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: Spacing.lg,
