@@ -5,8 +5,10 @@ import { ChevronLeft, ChevronRight, Dumbbell, Brain, Home, Calendar } from "luci
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
+import { PieChartDay } from "@/components/PieChartDay";
 import { Session, Habit, TrackType } from "@/types/habit";
-import { BorderRadius, Spacing, Colors, Gradients } from "@/constants/theme";
+import { BorderRadius, Spacing, Colors } from "@/constants/theme";
+import { useThemeContext } from "@/context/ThemeContext";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CALENDAR_PADDING = Spacing.md;
@@ -26,21 +28,15 @@ interface DayData {
     flow: number;
     zen: number;
   };
+  trackMinutes: {
+    physical: number;
+    flow: number;
+    zen: number;
+  };
   isCurrentMonth: boolean;
 }
 
 type FilterType = "all" | "physical" | "flow" | "zen";
-
-function getTrackColor(track: TrackType): string {
-  switch (track) {
-    case "physical":
-      return Gradients.physicalGrind[1];
-    case "flow":
-      return Gradients.deepFlow[1];
-    case "zen":
-      return Gradients.zenHome[1];
-  }
-}
 
 function getMonthDays(year: number, month: number): DayData[] {
   const days: DayData[] = [];
@@ -54,6 +50,7 @@ function getMonthDays(year: number, month: number): DayData[] {
       date: padDate,
       dateString: padDate.toDateString(),
       tracks: { physical: 0, flow: 0, zen: 0 },
+      trackMinutes: { physical: 0, flow: 0, zen: 0 },
       isCurrentMonth: false,
     });
   }
@@ -64,6 +61,7 @@ function getMonthDays(year: number, month: number): DayData[] {
       date,
       dateString: date.toDateString(),
       tracks: { physical: 0, flow: 0, zen: 0 },
+      trackMinutes: { physical: 0, flow: 0, zen: 0 },
       isCurrentMonth: true,
     });
   }
@@ -76,6 +74,7 @@ function getMonthDays(year: number, month: number): DayData[] {
         date: padDate,
         dateString: padDate.toDateString(),
         tracks: { physical: 0, flow: 0, zen: 0 },
+        trackMinutes: { physical: 0, flow: 0, zen: 0 },
         isCurrentMonth: false,
       });
     }
@@ -88,6 +87,7 @@ export function UnifiedCalendar({ sessions, habits }: UnifiedCalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
+  const { getTrackPrimaryColor } = useThemeContext();
 
   const now = new Date();
   const year = currentMonth.getFullYear();
@@ -108,7 +108,9 @@ export function UnifiedCalendar({ sessions, habits }: UnifiedCalendarProps) {
     if (dayIndex !== -1) {
       const track = habitTrackMap[session.habitId];
       if (track) {
+        const minutes = Math.floor((session.durationSeconds || 0) / 60);
         days[dayIndex].tracks[track] += 1;
+        days[dayIndex].trackMinutes[track] += minutes;
       }
     }
   });
@@ -169,55 +171,43 @@ export function UnifiedCalendar({ sessions, habits }: UnifiedCalendarProps) {
   const getDayBackground = (day: DayData): string => {
     if (!day.isCurrentMonth) return "transparent";
     
-    const { physical, flow, zen } = day.tracks;
+    const { physical, flow, zen } = day.trackMinutes;
     const total = physical + flow + zen;
     
     if (total === 0) return Colors.dark.backgroundSecondary;
     
     if (activeFilter !== "all") {
-      const count = day.tracks[activeFilter];
-      if (count === 0) return Colors.dark.backgroundSecondary;
-      const intensity = Math.min(count / 3, 1);
-      const color = getTrackColor(activeFilter);
+      const minutes = day.trackMinutes[activeFilter];
+      if (minutes === 0) return Colors.dark.backgroundSecondary;
+      const intensity = Math.min(minutes / 60, 1);
+      const color = getTrackPrimaryColor(activeFilter);
       return `${color}${Math.round(intensity * 200 + 55).toString(16).padStart(2, "0")}`;
     }
 
-    if (physical > 0 && flow === 0 && zen === 0) {
-      return Gradients.physicalGrind[1];
-    }
-    if (flow > 0 && physical === 0 && zen === 0) {
-      return Gradients.deepFlow[1];
-    }
-    if (zen > 0 && physical === 0 && flow === 0) {
-      return Gradients.zenHome[1];
+    const activeTracks = [physical, flow, zen].filter(Boolean).length;
+    if (activeTracks === 1) {
+      if (physical > 0) return getTrackPrimaryColor("physical");
+      if (flow > 0) return getTrackPrimaryColor("flow");
+      if (zen > 0) return getTrackPrimaryColor("zen");
     }
 
-    return "#FFFFFF";
+    return "transparent";
   };
 
-  const getDayIndicators = (day: DayData): TrackType[] => {
-    const indicators: TrackType[] = [];
-    if (activeFilter !== "all") return indicators;
+  const shouldShowPieChart = (day: DayData): boolean => {
+    if (!day.isCurrentMonth) return false;
+    if (activeFilter !== "all") return false;
     
-    const { physical, flow, zen } = day.tracks;
-    const total = physical + flow + zen;
-    
-    if (total > 0) {
-      const hasMultiple = [physical, flow, zen].filter(Boolean).length > 1;
-      if (hasMultiple) {
-        if (physical > 0) indicators.push("physical");
-        if (flow > 0) indicators.push("flow");
-        if (zen > 0) indicators.push("zen");
-      }
-    }
-    return indicators;
+    const { physical, flow, zen } = day.trackMinutes;
+    const activeTracks = [physical, flow, zen].filter(Boolean).length;
+    return activeTracks > 1;
   };
 
   const filters: { key: FilterType; label: string; color: string; icon: React.ReactNode }[] = [
     { key: "all", label: "All", color: "#FFFFFF", icon: <Calendar size={14} color="#FFFFFF" /> },
-    { key: "physical", label: "Fitness", color: Gradients.physicalGrind[1], icon: <Dumbbell size={14} color="#FFFFFF" /> },
-    { key: "flow", label: "Focus", color: Gradients.deepFlow[1], icon: <Brain size={14} color="#FFFFFF" /> },
-    { key: "zen", label: "Home", color: Gradients.zenHome[1], icon: <Home size={14} color="#FFFFFF" /> },
+    { key: "physical", label: "Fitness", color: getTrackPrimaryColor("physical"), icon: <Dumbbell size={14} color="#FFFFFF" /> },
+    { key: "flow", label: "Focus", color: getTrackPrimaryColor("flow"), icon: <Brain size={14} color="#FFFFFF" /> },
+    { key: "zen", label: "Home", color: getTrackPrimaryColor("zen"), icon: <Home size={14} color="#FFFFFF" /> },
   ];
 
   return (
@@ -275,7 +265,7 @@ export function UnifiedCalendar({ sessions, habits }: UnifiedCalendarProps) {
               const isToday = day.dateString === now.toDateString();
               const isSelected = selectedDate === day.dateString;
               const bgColor = getDayBackground(day);
-              const indicators = getDayIndicators(day);
+              const showPie = shouldShowPieChart(day);
 
               return (
                 <Pressable
@@ -286,31 +276,25 @@ export function UnifiedCalendar({ sessions, habits }: UnifiedCalendarProps) {
                     isToday && styles.todayCell,
                     isSelected && styles.selectedCell,
                     {
-                      backgroundColor: bgColor,
+                      backgroundColor: showPie ? "transparent" : bgColor,
                       opacity: day.isCurrentMonth ? 1 : 0.2,
                     },
                   ]}
                 >
+                  {showPie ? (
+                    <PieChartDay size={CELL_SIZE - 2} tracks={day.trackMinutes} />
+                  ) : null}
                   <ThemedText
                     style={[
                       styles.dayText,
-                      bgColor !== Colors.dark.backgroundSecondary && 
-                      bgColor !== "transparent" && 
-                      { color: "#FFFFFF" },
+                      (bgColor !== Colors.dark.backgroundSecondary && 
+                       bgColor !== "transparent") || showPie
+                        ? { color: "#FFFFFF" }
+                        : null,
                     ]}
                   >
                     {day.date.getDate()}
                   </ThemedText>
-                  {indicators.length > 0 ? (
-                    <View style={styles.indicatorRow}>
-                      {indicators.map((track, i) => (
-                        <View
-                          key={i}
-                          style={[styles.indicator, { backgroundColor: getTrackColor(track) }]}
-                        />
-                      ))}
-                    </View>
-                  ) : null}
                 </Pressable>
               );
             })}
@@ -423,6 +407,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     justifyContent: "center",
     alignItems: "center",
+    overflow: "hidden",
   },
   todayCell: {
     borderWidth: 2,
@@ -436,17 +421,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "500",
     color: Colors.dark.textSecondary,
-  },
-  indicatorRow: {
-    position: "absolute",
-    bottom: 2,
-    flexDirection: "row",
-    gap: 2,
-  },
-  indicator: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+    zIndex: 1,
   },
   statsRow: {
     flexDirection: "row",

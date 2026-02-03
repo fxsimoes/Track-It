@@ -12,7 +12,8 @@ import { Dumbbell, Brain, Home, Flame, Play, Timer } from "lucide-react-native";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Habit, TrackType } from "@/types/habit";
-import { Gradients, BorderRadius, Spacing, Colors } from "@/constants/theme";
+import { BorderRadius, Spacing, Colors } from "@/constants/theme";
+import { useThemeContext } from "@/context/ThemeContext";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CARD_WIDTH = SCREEN_WIDTH - Spacing.lg * 2;
@@ -21,6 +22,8 @@ interface HabitCardProps {
   habit: Habit;
   onPress: () => void;
   onCountdownPress?: (minutes: number) => void;
+  todaySessions?: number;
+  todayMinutes?: number;
 }
 
 const springConfig: WithSpringConfig = {
@@ -31,19 +34,6 @@ const springConfig: WithSpringConfig = {
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-function getGradient(track: TrackType): string[] {
-  switch (track) {
-    case "physical":
-      return Gradients.physicalGrind;
-    case "flow":
-      return Gradients.deepFlow;
-    case "zen":
-      return Gradients.zenHome;
-    default:
-      return Gradients.physicalGrind;
-  }
-}
 
 function getIcon(icon: string, size: number = 28) {
   const color = "#FFFFFF";
@@ -80,11 +70,14 @@ function getTrackLabel(track: TrackType): string {
 
 const QUICK_TIMERS = [5, 15, 25, 30, 45, 60];
 
-export function HabitCard({ habit, onPress, onCountdownPress }: HabitCardProps) {
+export function HabitCard({ habit, onPress, onCountdownPress, todaySessions = 0, todayMinutes = 0 }: HabitCardProps) {
   const [showTimerModal, setShowTimerModal] = useState(false);
   const [customMinutes, setCustomMinutes] = useState("");
   const scale = useSharedValue(1);
-  const gradient = getGradient(habit.track);
+  const { getTrackColors, useGradients } = useThemeContext();
+  
+  const colors = getTrackColors(habit.track);
+  const gradientColors = useGradients ? colors : [colors[1], colors[1]];
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -133,7 +126,7 @@ export function HabitCard({ habit, onPress, onCountdownPress }: HabitCardProps) 
         testID={`habit-card-${habit.id}`}
       >
         <LinearGradient
-          colors={gradient as [string, string]}
+          colors={gradientColors as [string, string]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.gradient}
@@ -160,12 +153,12 @@ export function HabitCard({ habit, onPress, onCountdownPress }: HabitCardProps) 
           <View style={styles.bottomRow}>
             <View style={styles.statsContainer}>
               <View style={styles.statItem}>
-                <ThemedText style={styles.statValue}>{habit.totalSessions}</ThemedText>
-                <ThemedText style={styles.statLabel}>Sessions</ThemedText>
+                <ThemedText style={styles.statValue}>{todaySessions}</ThemedText>
+                <ThemedText style={styles.statLabel}>Today</ThemedText>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
-                <ThemedText style={styles.statValue}>{habit.totalMinutes}</ThemedText>
+                <ThemedText style={styles.statValue}>{todayMinutes}</ThemedText>
                 <ThemedText style={styles.statLabel}>Minutes</ThemedText>
               </View>
             </View>
@@ -208,7 +201,7 @@ export function HabitCard({ habit, onPress, onCountdownPress }: HabitCardProps) 
               {QUICK_TIMERS.map((mins) => (
                 <Pressable
                   key={mins}
-                  style={[styles.quickTimerButton, { backgroundColor: gradient[0] }]}
+                  style={[styles.quickTimerButton, { backgroundColor: colors[0] }]}
                   onPress={() => handleQuickTimer(mins)}
                 >
                   <ThemedText style={styles.quickTimerText}>{mins}</ThemedText>
@@ -230,7 +223,7 @@ export function HabitCard({ habit, onPress, onCountdownPress }: HabitCardProps) 
               <Pressable
                 style={[
                   styles.customStartButton,
-                  { backgroundColor: gradient[1], opacity: customMinutes ? 1 : 0.5 }
+                  { backgroundColor: colors[1], opacity: customMinutes ? 1 : 0.5 }
                 ]}
                 onPress={handleCustomTimer}
                 disabled={!customMinutes}

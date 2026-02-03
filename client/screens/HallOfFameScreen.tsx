@@ -6,7 +6,7 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { ChevronRight, Dumbbell, Brain, Home } from "lucide-react-native";
+import { ChevronRight, Dumbbell, Brain, Home, Settings } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -14,8 +14,9 @@ import { StatCard } from "@/components/StatCard";
 import { UnifiedCalendar } from "@/components/UnifiedCalendar";
 import { Habit, HabitStats, Session, TrackType } from "@/types/habit";
 import { getHabits, getStats, getSessions } from "@/lib/storage";
-import { Colors, Gradients, Spacing, BorderRadius } from "@/constants/theme";
+import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { useThemeContext } from "@/context/ThemeContext";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -31,22 +32,12 @@ function getTrackIcon(track: TrackType, size: number = 20) {
   }
 }
 
-function getTrackGradient(track: TrackType): string[] {
-  switch (track) {
-    case "physical":
-      return Gradients.physicalGrind;
-    case "flow":
-      return Gradients.deepFlow;
-    case "zen":
-      return Gradients.zenHome;
-  }
-}
-
 export default function HallOfFameScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const navigation = useNavigation<NavigationProp>();
+  const { getTrackColors } = useThemeContext();
 
   const [stats, setStats] = useState<HabitStats>({
     totalMinutes: 0,
@@ -86,6 +77,11 @@ export default function HallOfFameScreen() {
     navigation.navigate("TrackDetail", { habitId });
   };
 
+  const handleSettingsPress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    navigation.navigate("Settings");
+  };
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: Colors.dark.backgroundRoot }]}
@@ -108,26 +104,34 @@ export default function HallOfFameScreen() {
         entering={FadeInDown.duration(400).springify()}
         style={styles.header}
       >
+        <View style={styles.headerLeft} />
         <ThemedText style={styles.subtitle}>Your lifetime achievements</ThemedText>
+        <Pressable 
+          onPress={handleSettingsPress}
+          style={styles.settingsButton}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Settings size={22} color={Colors.dark.textSecondary} />
+        </Pressable>
       </Animated.View>
 
       <View style={styles.statsGrid}>
         <StatCard
           value={stats.totalMinutes}
           label="Total Minutes"
-          gradient={Gradients.physicalGrind}
+          gradient={getTrackColors("physical")}
           delay={100}
         />
         <StatCard
           value={stats.totalSessions}
           label="Total Sessions"
-          gradient={Gradients.deepFlow}
+          gradient={getTrackColors("flow")}
           delay={200}
         />
         <StatCard
           value={stats.bestStreak}
           label="Best Streak"
-          gradient={Gradients.zenHome}
+          gradient={getTrackColors("zen")}
           delay={300}
         />
         <StatCard
@@ -153,15 +157,15 @@ export default function HallOfFameScreen() {
         <ThemedText style={styles.sectionTitle}>Track Details</ThemedText>
         <View style={styles.tracksList}>
           {habits.map((habit) => {
-            const gradient = getTrackGradient(habit.track);
+            const colors = getTrackColors(habit.track);
             return (
               <Pressable
                 key={habit.id}
                 onPress={() => handleTrackPress(habit.id)}
-                style={[styles.trackRow, { backgroundColor: gradient[0] + "40" }]}
+                style={[styles.trackRow, { backgroundColor: colors[1] + "40" }]}
                 testID={`track-stat-${habit.id}`}
               >
-                <View style={[styles.trackIcon, { backgroundColor: gradient[1] }]}>
+                <View style={[styles.trackIcon, { backgroundColor: colors[1] }]}>
                   {getTrackIcon(habit.track, 18)}
                 </View>
                 <View style={styles.trackInfo}>
@@ -185,12 +189,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    marginBottom: Spacing.xl,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: Spacing.xl,
+  },
+  headerLeft: {
+    width: 32,
   },
   subtitle: {
     fontSize: 15,
     color: Colors.dark.textSecondary,
+  },
+  settingsButton: {
+    width: 32,
+    height: 32,
+    borderRadius: BorderRadius.full,
+    justifyContent: "center",
+    alignItems: "center",
   },
   statsGrid: {
     flexDirection: "row",

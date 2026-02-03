@@ -8,10 +8,11 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
 import { ActivityCalendar } from "@/components/ActivityCalendar";
-import { Habit, Session } from "@/types/habit";
+import { Habit, Session, TrackType } from "@/types/habit";
 import { getHabits, getSessions } from "@/lib/storage";
-import { Colors, Gradients, Spacing, BorderRadius } from "@/constants/theme";
+import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { useThemeContext } from "@/context/ThemeContext";
 
 type TrackDetailRouteProp = RouteProp<RootStackParamList, "TrackDetail">;
 
@@ -28,24 +29,12 @@ function getIcon(icon: string, size: number = 32, color: string = "#FFFFFF") {
   }
 }
 
-function getGradientColor(track: string): string {
-  switch (track) {
-    case "physical":
-      return Gradients.physicalGrind[0];
-    case "flow":
-      return Gradients.deepFlow[0];
-    case "zen":
-      return Gradients.zenHome[0];
-    default:
-      return Gradients.physicalGrind[0];
-  }
-}
-
 export default function TrackDetailScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const route = useRoute<TrackDetailRouteProp>();
   const { habitId } = route.params;
+  const { getTrackPrimaryColor } = useThemeContext();
 
   const [habit, setHabit] = useState<Habit | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -83,7 +72,7 @@ export default function TrackDetailScreen() {
     );
   }
 
-  const accentColor = getGradientColor(habit.track);
+  const accentColor = getTrackPrimaryColor(habit.track);
 
   const displayedSessions = selectedDate
     ? sessions.filter((s) => new Date(s.startTime).toDateString() === selectedDate)
@@ -99,15 +88,31 @@ export default function TrackDetailScreen() {
     (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
   );
 
-  const sessionListTitle = selectedDate
-    ? `Sessions on ${new Date(selectedDate).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      })}`
-    : `Sessions in ${currentMonth.toLocaleDateString("en-US", {
-        month: "long",
-        year: "numeric",
-      })}`;
+  const formatDuration = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    if (mins === 0) return `${secs}s`;
+    if (secs === 0) return `${mins}m`;
+    return `${mins}m ${secs}s`;
+  };
+
+  const formatTime = (isoString: string): string => {
+    const date = new Date(isoString);
+    return date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+  };
+
+  const formatDate = (isoString: string): string => {
+    const date = new Date(isoString);
+    return date.toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
+  };
 
   return (
     <ScrollView
@@ -132,37 +137,39 @@ export default function TrackDetailScreen() {
         style={styles.header}
       >
         <View style={[styles.iconContainer, { backgroundColor: accentColor }]}>
-          {getIcon(habit.icon, 32)}
+          {getIcon(habit.icon, 28)}
         </View>
-        <ThemedText style={styles.habitName}>{habit.name}</ThemedText>
-        <ThemedText style={styles.subtitle}>Activity Overview</ThemedText>
+        <View style={styles.headerInfo}>
+          <ThemedText style={styles.habitName}>{habit.name}</ThemedText>
+          <ThemedText style={styles.habitStats}>
+            {habit.totalSessions} sessions · {habit.totalMinutes} total minutes
+          </ThemedText>
+        </View>
       </Animated.View>
 
       <Animated.View
         entering={FadeInDown.delay(100).duration(400).springify()}
         style={styles.statsRow}
       >
-        <View style={styles.statBox}>
-          <ThemedText style={[styles.statValue, { color: accentColor }]}>
-            {habit.totalSessions}
-          </ThemedText>
+        <View style={[styles.statCard, { backgroundColor: accentColor + "30" }]}>
+          <ThemedText style={styles.statValue}>{habit.streak}</ThemedText>
+          <ThemedText style={styles.statLabel}>Current Streak</ThemedText>
+        </View>
+        <View style={[styles.statCard, { backgroundColor: accentColor + "30" }]}>
+          <ThemedText style={styles.statValue}>{habit.totalSessions}</ThemedText>
           <ThemedText style={styles.statLabel}>Total Sessions</ThemedText>
         </View>
-        <View style={styles.statBox}>
-          <ThemedText style={[styles.statValue, { color: accentColor }]}>
-            {habit.totalMinutes}
-          </ThemedText>
+        <View style={[styles.statCard, { backgroundColor: accentColor + "30" }]}>
+          <ThemedText style={styles.statValue}>{habit.totalMinutes}</ThemedText>
           <ThemedText style={styles.statLabel}>Total Minutes</ThemedText>
-        </View>
-        <View style={styles.statBox}>
-          <ThemedText style={[styles.statValue, { color: accentColor }]}>
-            {habit.streak}
-          </ThemedText>
-          <ThemedText style={styles.statLabel}>Current Streak</ThemedText>
         </View>
       </Animated.View>
 
-      <Animated.View entering={FadeInDown.delay(200).duration(400).springify()}>
+      <Animated.View
+        entering={FadeInDown.delay(200).duration(400).springify()}
+        style={styles.calendarSection}
+      >
+        <ThemedText style={styles.sectionTitle}>Activity</ThemedText>
         <ActivityCalendar
           sessions={sessions}
           accentColor={accentColor}
@@ -175,43 +182,39 @@ export default function TrackDetailScreen() {
 
       <Animated.View
         entering={FadeInDown.delay(300).duration(400).springify()}
-        style={styles.recentSection}
+        style={styles.sessionsSection}
       >
-        <ThemedText style={styles.sectionTitle}>{sessionListTitle}</ThemedText>
-        {sortedSessions.length > 0 ? (
-          sortedSessions.map((session) => {
-            const date = new Date(session.startTime);
-            const minutes = Math.floor(session.durationSeconds / 60);
-            return (
-              <View key={session.id} style={styles.sessionRow}>
-                <View style={styles.sessionDate}>
-                  <ThemedText style={styles.sessionDay}>
-                    {date.toLocaleDateString("en-US", { weekday: "short" })}
-                  </ThemedText>
-                  <ThemedText style={styles.sessionDateText}>
-                    {date.toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </ThemedText>
-                </View>
+        <ThemedText style={styles.sectionTitle}>
+          {selectedDate ? "Sessions on this day" : "Recent Sessions"}
+        </ThemedText>
+        {sortedSessions.length === 0 ? (
+          <View style={styles.emptyState}>
+            <ThemedText style={styles.emptyText}>
+              {selectedDate ? "No sessions on this day" : "No sessions this month"}
+            </ThemedText>
+          </View>
+        ) : (
+          <View style={styles.sessionsList}>
+            {sortedSessions.slice(0, 10).map((session, index) => (
+              <Animated.View
+                key={session.id}
+                entering={FadeInDown.delay(350 + index * 50).duration(300)}
+                style={styles.sessionItem}
+              >
+                <View style={[styles.sessionDot, { backgroundColor: accentColor }]} />
                 <View style={styles.sessionInfo}>
-                  <ThemedText style={styles.sessionDuration}>
-                    {minutes} min
+                  <ThemedText style={styles.sessionDate}>
+                    {formatDate(session.startTime)}
                   </ThemedText>
                   <ThemedText style={styles.sessionTime}>
-                    {date.toLocaleTimeString("en-US", {
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {formatTime(session.startTime)}
                   </ThemedText>
                 </View>
-              </View>
-            );
-          })
-        ) : (
-          <View style={styles.emptyState}>
-            <ThemedText style={styles.emptyText}>No sessions recorded</ThemedText>
+                <ThemedText style={[styles.sessionDuration, { color: accentColor }]}>
+                  {formatDuration(session.durationSeconds || 0)}
+                </ThemedText>
+              </Animated.View>
+            ))}
           </View>
         )}
       </Animated.View>
@@ -224,103 +227,108 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   loadingText: {
-    color: Colors.dark.textSecondary,
     textAlign: "center",
     marginTop: 100,
+    color: Colors.dark.textSecondary,
   },
   header: {
+    flexDirection: "row",
     alignItems: "center",
     marginBottom: Spacing.xl,
   },
   iconContainer: {
-    width: 64,
-    height: 64,
+    width: 56,
+    height: 56,
     borderRadius: BorderRadius.lg,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: Spacing.md,
+  },
+  headerInfo: {
+    flex: 1,
+    marginLeft: Spacing.md,
   },
   habitName: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "700",
     color: "#FFFFFF",
-    marginBottom: Spacing.xs,
   },
-  subtitle: {
+  habitStats: {
     fontSize: 14,
     color: Colors.dark.textSecondary,
+    marginTop: 2,
   },
   statsRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    gap: Spacing.sm,
     marginBottom: Spacing.xl,
   },
-  statBox: {
+  statCard: {
     flex: 1,
-    backgroundColor: Colors.dark.backgroundDefault,
-    borderRadius: BorderRadius.lg,
     padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
     alignItems: "center",
-    marginHorizontal: Spacing.xs,
   },
   statValue: {
     fontSize: 22,
     fontWeight: "700",
+    color: "#FFFFFF",
   },
   statLabel: {
-    fontSize: 11,
+    fontSize: 10,
     color: Colors.dark.textSecondary,
     marginTop: 2,
     textAlign: "center",
   },
+  calendarSection: {
+    marginBottom: Spacing.xl,
+  },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: Spacing.md,
   },
-  recentSection: {
-    marginTop: Spacing.xl,
-  },
-  sessionRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: Colors.dark.backgroundDefault,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.sm,
-  },
-  sessionDate: {},
-  sessionDay: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#FFFFFF",
-  },
-  sessionDateText: {
-    fontSize: 12,
-    color: Colors.dark.textSecondary,
-  },
-  sessionInfo: {
-    alignItems: "flex-end",
-  },
-  sessionDuration: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-  sessionTime: {
-    fontSize: 12,
-    color: Colors.dark.textSecondary,
+  sessionsSection: {
+    marginTop: Spacing.md,
   },
   emptyState: {
-    backgroundColor: Colors.dark.backgroundDefault,
-    borderRadius: BorderRadius.md,
     padding: Spacing.xl,
     alignItems: "center",
   },
   emptyText: {
     fontSize: 14,
     color: Colors.dark.textSecondary,
+  },
+  sessionsList: {
+    gap: Spacing.sm,
+  },
+  sessionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundDefault,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+  },
+  sessionDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  sessionInfo: {
+    flex: 1,
+    marginLeft: Spacing.md,
+  },
+  sessionDate: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  sessionTime: {
+    fontSize: 12,
+    color: Colors.dark.textSecondary,
+  },
+  sessionDuration: {
+    fontSize: 15,
+    fontWeight: "700",
   },
 });

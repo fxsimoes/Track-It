@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import SessionScreen from "@/screens/SessionScreen";
 import TrackDetailScreen from "@/screens/TrackDetailScreen";
+import SettingsScreen from "@/screens/SettingsScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Habit } from "@/types/habit";
 
@@ -10,6 +11,7 @@ export type RootStackParamList = {
   Main: undefined;
   Session: { habit: Habit; countdownMinutes?: number };
   TrackDetail: { habitId: string };
+  Settings: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -38,6 +40,14 @@ export default function RootStackNavigator() {
         component={TrackDetailScreen}
         options={{
           headerTitle: "Track Details",
+          animation: "slide_from_right",
+        }}
+      />
+      <Stack.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{
+          headerTitle: "Settings",
           animation: "slide_from_right",
         }}
       />

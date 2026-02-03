@@ -18,27 +18,15 @@ import { CircularProgress } from "@/components/CircularProgress";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { Habit, TrackType, Session } from "@/types/habit";
 import { getHabits, saveHabits, saveSession, updateStats, isToday } from "@/lib/storage";
-import { Gradients, BorderRadius, Spacing, Colors } from "@/constants/theme";
+import { BorderRadius, Spacing, Colors } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { useThemeContext } from "@/context/ThemeContext";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 type SessionRouteProp = RouteProp<RootStackParamList, "Session">;
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-function getGradient(track: TrackType): string[] {
-  switch (track) {
-    case "physical":
-      return Gradients.physicalGrind;
-    case "flow":
-      return Gradients.deepFlow;
-    case "zen":
-      return Gradients.zenHome;
-    default:
-      return Gradients.physicalGrind;
-  }
-}
 
 function formatTime(seconds: number): string {
   const mins = Math.floor(Math.abs(seconds) / 60);
@@ -58,6 +46,7 @@ export default function SessionScreen() {
   const navigation = useNavigation();
   const route = useRoute<SessionRouteProp>();
   const { habit, countdownMinutes } = route.params;
+  const { getTrackColors, useGradients } = useThemeContext();
 
   const isCountdown = countdownMinutes !== undefined && countdownMinutes > 0;
   const initialSeconds = isCountdown ? countdownMinutes * 60 : 0;
@@ -70,7 +59,8 @@ export default function SessionScreen() {
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<Date>(new Date());
 
-  const gradient = getGradient(habit.track);
+  const colors = getTrackColors(habit.track);
+  const gradient = useGradients ? colors : [colors[1], colors[1]];
   const pauseButtonScale = useSharedValue(1);
   const finishButtonScale = useSharedValue(1);
   const pulseScale = useSharedValue(1);
