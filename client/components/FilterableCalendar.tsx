@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, View, Pressable, Dimensions } from "react-native";
 import Animated, { FadeInUp } from "react-native-reanimated";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Heart, Dumbbell, Brain, Home, Star, Sparkles, Zap, Sun, Moon, Coffee, Book, Music, Palette, Target, Award, Flag, Flame, Clock, Users, Smile, type LucideIcon } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -14,6 +14,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CALENDAR_PADDING = Spacing.md;
 const GAP = 3;
 const CELL_SIZE = Math.floor((SCREEN_WIDTH - Spacing.lg * 2 - CALENDAR_PADDING * 2 - GAP * 6) / 7);
+const BOOL_ICON_SIZE = 10;
 
 type FilterType = "all" | string;
 
@@ -31,8 +32,32 @@ interface DayData {
   date: Date;
   dateString: string;
   habitMinutes: Record<string, number>;
+  booleanHabits: string[];
   isCurrentMonth: boolean;
 }
+
+const ICON_MAP: Record<string, LucideIcon> = {
+  heart: Heart,
+  dumbbell: Dumbbell,
+  brain: Brain,
+  home: Home,
+  star: Star,
+  sparkles: Sparkles,
+  zap: Zap,
+  sun: Sun,
+  moon: Moon,
+  coffee: Coffee,
+  book: Book,
+  music: Music,
+  palette: Palette,
+  target: Target,
+  award: Award,
+  flag: Flag,
+  flame: Flame,
+  clock: Clock,
+  users: Users,
+  smile: Smile,
+};
 
 function getMonthDays(year: number, month: number): DayData[] {
   const days: DayData[] = [];
@@ -46,6 +71,7 @@ function getMonthDays(year: number, month: number): DayData[] {
       date: padDate,
       dateString: padDate.toDateString(),
       habitMinutes: {},
+      booleanHabits: [],
       isCurrentMonth: false,
     });
   }
@@ -56,6 +82,7 @@ function getMonthDays(year: number, month: number): DayData[] {
       date,
       dateString: date.toDateString(),
       habitMinutes: {},
+      booleanHabits: [],
       isCurrentMonth: true,
     });
   }
@@ -68,6 +95,7 @@ function getMonthDays(year: number, month: number): DayData[] {
         date: padDate,
         dateString: padDate.toDateString(),
         habitMinutes: {},
+        booleanHabits: [],
         isCurrentMonth: false,
       });
     }
@@ -91,6 +119,10 @@ export function FilterableCalendar({
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
 
+  const booleanHabitIds = new Set(
+    habits.filter((h) => h.type === "boolean").map((h) => h.id)
+  );
+
   const days = getMonthDays(year, month);
 
   sessions.forEach((session) => {
@@ -99,9 +131,15 @@ export function FilterableCalendar({
       (d) => d.dateString === sessionDate.toDateString()
     );
     if (dayIndex !== -1) {
-      const minutes = Math.floor((session.durationSeconds || 0) / 60);
       const habitId = session.habitId;
-      days[dayIndex].habitMinutes[habitId] = (days[dayIndex].habitMinutes[habitId] || 0) + minutes;
+      if (booleanHabitIds.has(habitId)) {
+        if (!days[dayIndex].booleanHabits.includes(habitId)) {
+          days[dayIndex].booleanHabits.push(habitId);
+        }
+      } else {
+        const minutes = Math.floor((session.durationSeconds || 0) / 60);
+        days[dayIndex].habitMinutes[habitId] = (days[dayIndex].habitMinutes[habitId] || 0) + minutes;
+      }
     }
   });
 
@@ -187,6 +225,28 @@ export function FilterableCalendar({
     return { bgColor: "transparent", segments };
   };
 
+  const renderBooleanIcons = (day: DayData) => {
+    if (!day.isCurrentMonth || day.booleanHabits.length === 0) return null;
+    
+    const iconsToShow = day.booleanHabits.slice(0, 3);
+    
+    return (
+      <View style={styles.booleanIconsContainer}>
+        {iconsToShow.map((habitId) => {
+          const habit = habits.find((h) => h.id === habitId);
+          if (!habit) return null;
+          const IconComponent = ICON_MAP[habit.icon] || Heart;
+          const color = getHabitColor(habitId);
+          return (
+            <View key={habitId} style={[styles.booleanIconWrapper, { backgroundColor: color }]}>
+              <IconComponent size={BOOL_ICON_SIZE - 4} color="#FFFFFF" strokeWidth={2.5} />
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+
   return (
     <Animated.View
       entering={FadeInUp.duration(400).springify()}
@@ -236,6 +296,7 @@ export function FilterableCalendar({
                   {showPie ? (
                     <SquarePieDay size={CELL_SIZE - 2} segments={segments} />
                   ) : null}
+                  {renderBooleanIcons(day)}
                   <ThemedText
                     style={[
                       styles.dayText,
@@ -341,6 +402,21 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: Colors.dark.textSecondary,
     zIndex: 1,
+  },
+  booleanIconsContainer: {
+    position: "absolute",
+    top: 2,
+    left: 2,
+    flexDirection: "row",
+    gap: 1,
+    zIndex: 2,
+  },
+  booleanIconWrapper: {
+    width: BOOL_ICON_SIZE,
+    height: BOOL_ICON_SIZE,
+    borderRadius: BOOL_ICON_SIZE / 2,
+    justifyContent: "center",
+    alignItems: "center",
   },
   statsRow: {
     flexDirection: "row",
