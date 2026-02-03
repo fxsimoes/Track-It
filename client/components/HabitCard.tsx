@@ -186,7 +186,6 @@ export function HabitCard({
                   styles.checkButton,
                   completedToday && styles.checkButtonCompleted,
                 ]}
-                disabled={completedToday}
               >
                 <Check size={24} color="#FFFFFF" strokeWidth={3} />
               </Pressable>
@@ -392,7 +391,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   checkButtonCompleted: {
-    backgroundColor: "#22C55E",
+    backgroundColor: "rgba(34, 197, 94, 0.8)",
   },
   modalOverlay: {
     flex: 1,

@@ -257,6 +257,34 @@ export async function saveSession(session: Session): Promise<void> {
   }
 }
 
+export async function removeSession(sessionId: string): Promise<void> {
+  try {
+    const sessions = await getSessions();
+    const filtered = sessions.filter((s) => s.id !== sessionId);
+    await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(filtered));
+  } catch (error) {
+    console.error("Error removing session:", error);
+  }
+}
+
+export async function removeTodayBooleanSession(habitId: string): Promise<Session | null> {
+  try {
+    const sessions = await getSessions();
+    const todaySession = sessions.find(
+      (s) => s.habitId === habitId && isToday(s.startTime) && s.durationSeconds === 0
+    );
+    if (todaySession) {
+      const filtered = sessions.filter((s) => s.id !== todaySession.id);
+      await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(filtered));
+      return todaySession;
+    }
+    return null;
+  } catch (error) {
+    console.error("Error removing boolean session:", error);
+    return null;
+  }
+}
+
 export async function getStats(): Promise<HabitStats> {
   try {
     await initializeWithDummyData();

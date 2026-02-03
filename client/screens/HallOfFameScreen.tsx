@@ -111,7 +111,14 @@ export default function HallOfFameScreen() {
       .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
   }, [filteredSessions, selectedDate]);
 
-  const formatDuration = (seconds: number): string => {
+  const formatDuration = (seconds: number, habitId?: string): string => {
+    if (seconds === 0) {
+      const habit = habits.find((h) => h.id === habitId);
+      if (habit?.type === "boolean") {
+        return "Done!";
+      }
+      return "0s";
+    }
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     if (mins === 0) return `${secs}s`;
@@ -289,7 +296,7 @@ export default function HallOfFameScreen() {
                     <ThemedText style={styles.sessionTime}>{formatTime(session.startTime)}</ThemedText>
                   </View>
                   <ThemedText style={[styles.sessionDuration, { color: getSessionColor(session.habitId) }]}>
-                    {formatDuration(session.durationSeconds || 0)}
+                    {formatDuration(session.durationSeconds || 0, session.habitId)}
                   </ThemedText>
                 </Animated.View>
               ))}

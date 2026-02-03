@@ -12,7 +12,7 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { HabitCard } from "@/components/HabitCard";
 import { Habit, Session } from "@/types/habit";
-import { getHabits, getSessions, saveSession, saveHabits, updateStats, isToday } from "@/lib/storage";
+import { getHabits, getSessions, saveSession, saveHabits, updateStats, isToday, removeTodayBooleanSession } from "@/lib/storage";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useThemeContext } from "@/context/ThemeContext";
@@ -64,6 +64,25 @@ export default function DashboardScreen() {
   };
 
   const handleBooleanComplete = async (habit: Habit) => {
+    const habitStats = todayStats[habit.id];
+    const alreadyCompleted = habitStats?.completed;
+
+    if (alreadyCompleted) {
+      const removedSession = await removeTodayBooleanSession(habit.id);
+      if (removedSession) {
+        const updatedHabits = habits.map((h) => {
+          if (h.id !== habit.id) return h;
+          const updatedHabit = { ...h };
+          updatedHabit.totalSessions = Math.max(0, updatedHabit.totalSessions - 1);
+          return updatedHabit;
+        });
+        await saveHabits(updatedHabits);
+        setHabits(updatedHabits);
+        setSessions(sessions.filter((s) => s.id !== removedSession.id));
+      }
+      return;
+    }
+
     const now = new Date();
     const session: Session = {
       id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
