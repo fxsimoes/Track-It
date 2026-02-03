@@ -6,7 +6,7 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { Dumbbell, Brain, Home, Calendar, Settings, Heart } from "lucide-react-native";
+import { Calendar, Settings } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -17,24 +17,17 @@ import { getHabits, getSessions } from "@/lib/storage";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useThemeContext } from "@/context/ThemeContext";
+import { ICON_MAP } from "@/constants/icons";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type FilterType = "all" | string;
 
 function getHabitIcon(icon: string, size: number = 16) {
-  const color = "#FFFFFF";
-  switch (icon) {
-    case "dumbbell":
-      return <Dumbbell size={size} color={color} strokeWidth={2.5} />;
-    case "brain":
-      return <Brain size={size} color={color} strokeWidth={2.5} />;
-    case "home":
-      return <Home size={size} color={color} strokeWidth={2.5} />;
-    case "heart":
-      return <Heart size={size} color={color} strokeWidth={2.5} />;
-    default:
-      return <Calendar size={size} color={color} strokeWidth={2.5} />;
+  const IconComponent = ICON_MAP[icon];
+  if (IconComponent) {
+    return <IconComponent size={size} color="#FFFFFF" strokeWidth={2.5} />;
   }
+  return <Calendar size={size} color="#FFFFFF" strokeWidth={2.5} />;
 }
 
 export default function HallOfFameScreen() {
