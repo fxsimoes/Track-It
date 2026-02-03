@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Dumbbell, Brain, Home, Calendar } from "luci
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
-import { PieChartDay } from "@/components/PieChartDay";
+import { SquarePieDay } from "@/components/SquarePieDay";
 import { Session, Habit, TrackType } from "@/types/habit";
 import { BorderRadius, Spacing, Colors } from "@/constants/theme";
 import { useThemeContext } from "@/context/ThemeContext";
@@ -282,7 +282,7 @@ export function UnifiedCalendar({ sessions, habits }: UnifiedCalendarProps) {
                   ]}
                 >
                   {showPie ? (
-                    <PieChartDay size={CELL_SIZE - 2} tracks={day.trackMinutes} />
+                    <SquarePieDay size={CELL_SIZE - 2} tracks={day.trackMinutes} />
                   ) : null}
                   <ThemedText
                     style={[
