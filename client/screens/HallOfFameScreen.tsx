@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import { StyleSheet, View, ScrollView, RefreshControl, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -6,56 +6,40 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { ChevronRight, Dumbbell, Brain, Home, Settings } from "lucide-react-native";
+import { Dumbbell, Brain, Home, Calendar, Settings } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatCard } from "@/components/StatCard";
-import { UnifiedCalendar } from "@/components/UnifiedCalendar";
+import { FilterableCalendar } from "@/components/FilterableCalendar";
 import { Habit, HabitStats, Session, TrackType } from "@/types/habit";
-import { getHabits, getStats, getSessions } from "@/lib/storage";
+import { getHabits, getSessions } from "@/lib/storage";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useThemeContext } from "@/context/ThemeContext";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
-
-function getTrackIcon(track: TrackType, size: number = 20) {
-  const color = "#FFFFFF";
-  switch (track) {
-    case "physical":
-      return <Dumbbell size={size} color={color} strokeWidth={2.5} />;
-    case "flow":
-      return <Brain size={size} color={color} strokeWidth={2.5} />;
-    case "zen":
-      return <Home size={size} color={color} strokeWidth={2.5} />;
-  }
-}
+type FilterType = "all" | "physical" | "flow" | "zen";
 
 export default function HallOfFameScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const navigation = useNavigation<NavigationProp>();
-  const { getTrackColors } = useThemeContext();
+  const { getTrackColors, getTrackPrimaryColor } = useThemeContext();
 
-  const [stats, setStats] = useState<HabitStats>({
-    totalMinutes: 0,
-    totalSessions: 0,
-    bestStreak: 0,
-    activeDays: 0,
-  });
   const [habits, setHabits] = useState<Habit[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<FilterType>("all");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [currentMonth, setCurrentMonth] = useState(new Date());
 
   const loadData = useCallback(async () => {
-    const [statsData, habitsData, sessionsData] = await Promise.all([
-      getStats(),
+    const [habitsData, sessionsData] = await Promise.all([
       getHabits(),
       getSessions(),
     ]);
-    setStats(statsData);
     setHabits(habitsData);
     setSessions(sessionsData);
   }, []);
@@ -72,14 +56,94 @@ export default function HallOfFameScreen() {
     setRefreshing(false);
   };
 
-  const handleTrackPress = (habitId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    navigation.navigate("TrackDetail", { habitId });
-  };
-
   const handleSettingsPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     navigation.navigate("Settings");
+  };
+
+  const handleFilterPress = (filter: FilterType) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setActiveFilter(filter);
+  };
+
+  const habitTrackMap = useMemo(() => {
+    const map: Record<string, TrackType> = {};
+    habits.forEach((h) => {
+      map[h.id] = h.track;
+    });
+    return map;
+  }, [habits]);
+
+  const filteredSessions = useMemo(() => {
+    if (activeFilter === "all") return sessions;
+    return sessions.filter((s) => habitTrackMap[s.habitId] === activeFilter);
+  }, [sessions, activeFilter, habitTrackMap]);
+
+  const filteredHabits = useMemo(() => {
+    if (activeFilter === "all") return habits;
+    return habits.filter((h) => h.track === activeFilter);
+  }, [habits, activeFilter]);
+
+  const stats = useMemo(() => {
+    const totalMinutes = filteredHabits.reduce((sum, h) => sum + h.totalMinutes, 0);
+    const totalSessions = filteredHabits.reduce((sum, h) => sum + h.totalSessions, 0);
+    const bestStreak = Math.max(...filteredHabits.map((h) => h.streak), 0);
+    const activeDays = new Set(
+      filteredSessions.map((s) => new Date(s.startTime).toDateString())
+    ).size;
+
+    return { totalMinutes, totalSessions, bestStreak, activeDays };
+  }, [filteredHabits, filteredSessions]);
+
+  const daySessions = useMemo(() => {
+    if (!selectedDate) return [];
+    return filteredSessions
+      .filter((s) => new Date(s.startTime).toDateString() === selectedDate)
+      .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
+  }, [filteredSessions, selectedDate]);
+
+  const formatDuration = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    if (mins === 0) return `${secs}s`;
+    if (secs === 0) return `${mins}m`;
+    return `${mins}m ${secs}s`;
+  };
+
+  const formatTime = (isoString: string): string => {
+    const date = new Date(isoString);
+    return date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+  };
+
+  const getHabitName = (habitId: string): string => {
+    const habit = habits.find((h) => h.id === habitId);
+    return habit?.name || "";
+  };
+
+  const getSessionColor = (habitId: string): string => {
+    const track = habitTrackMap[habitId];
+    return track ? getTrackPrimaryColor(track) : Colors.dark.textSecondary;
+  };
+
+  const filters: { key: FilterType; label: string; icon: React.ReactNode }[] = [
+    { key: "all", label: "All", icon: <Calendar size={16} color="#FFFFFF" /> },
+    { key: "physical", label: "Fitness", icon: <Dumbbell size={16} color="#FFFFFF" /> },
+    { key: "flow", label: "Focus", icon: <Brain size={16} color="#FFFFFF" /> },
+    { key: "zen", label: "Home", icon: <Home size={16} color="#FFFFFF" /> },
+  ];
+
+  const getFilterColor = (filter: FilterType): string => {
+    if (filter === "all") return "#FFFFFF";
+    return getTrackPrimaryColor(filter);
+  };
+
+  const getStatsGradient = (): string[] => {
+    if (activeFilter === "all") return ["#F59E0B", "#EF4444"];
+    return getTrackColors(activeFilter);
   };
 
   return (
@@ -115,71 +179,113 @@ export default function HallOfFameScreen() {
         </Pressable>
       </Animated.View>
 
+      <Animated.View
+        entering={FadeInDown.delay(100).duration(400).springify()}
+        style={styles.filterRow}
+      >
+        {filters.map((filter) => (
+          <Pressable
+            key={filter.key}
+            onPress={() => handleFilterPress(filter.key)}
+            style={[
+              styles.filterButton,
+              activeFilter === filter.key && { backgroundColor: getFilterColor(filter.key) },
+            ]}
+          >
+            {filter.icon}
+            <ThemedText style={[
+              styles.filterText,
+              activeFilter === filter.key && styles.filterTextActive,
+            ]}>
+              {filter.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </Animated.View>
+
       <View style={styles.statsGrid}>
         <StatCard
           value={stats.totalMinutes}
           label="Total Minutes"
-          gradient={getTrackColors("physical")}
-          delay={100}
+          gradient={getStatsGradient()}
+          delay={200}
         />
         <StatCard
           value={stats.totalSessions}
           label="Total Sessions"
-          gradient={getTrackColors("flow")}
-          delay={200}
+          gradient={getStatsGradient()}
+          delay={250}
         />
         <StatCard
           value={stats.bestStreak}
           label="Best Streak"
-          gradient={getTrackColors("zen")}
+          gradient={getStatsGradient()}
           delay={300}
         />
         <StatCard
           value={stats.activeDays}
           label="Active Days"
-          gradient={["#F59E0B", "#EF4444"]}
-          delay={400}
+          gradient={getStatsGradient()}
+          delay={350}
         />
       </View>
 
       <Animated.View
-        entering={FadeInDown.delay(500).duration(400).springify()}
+        entering={FadeInDown.delay(400).duration(400).springify()}
         style={styles.calendarSection}
       >
         <ThemedText style={styles.sectionTitle}>Activity Overview</ThemedText>
-        <UnifiedCalendar sessions={sessions} habits={habits} />
+        <FilterableCalendar
+          sessions={filteredSessions}
+          habits={filteredHabits}
+          activeFilter={activeFilter}
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          currentMonth={currentMonth}
+          onMonthChange={setCurrentMonth}
+        />
       </Animated.View>
 
-      <Animated.View
-        entering={FadeInDown.delay(600).duration(400).springify()}
-        style={styles.tracksSection}
-      >
-        <ThemedText style={styles.sectionTitle}>Track Details</ThemedText>
-        <View style={styles.tracksList}>
-          {habits.map((habit) => {
-            const colors = getTrackColors(habit.track);
-            return (
-              <Pressable
-                key={habit.id}
-                onPress={() => handleTrackPress(habit.id)}
-                style={[styles.trackRow, { backgroundColor: colors[1] + "40" }]}
-                testID={`track-stat-${habit.id}`}
-              >
-                <View style={[styles.trackIcon, { backgroundColor: colors[1] }]}>
-                  {getTrackIcon(habit.track, 18)}
-                </View>
-                <View style={styles.trackInfo}>
-                  <ThemedText style={styles.trackName}>{habit.name}</ThemedText>
-                  <ThemedText style={styles.trackStats}>
-                    {habit.totalSessions} sessions · {habit.totalMinutes} min
+      {selectedDate ? (
+        <Animated.View
+          entering={FadeInDown.duration(300).springify()}
+          style={styles.sessionsSection}
+        >
+          <View style={styles.sessionsTitleRow}>
+            <ThemedText style={styles.sectionTitle}>
+              Sessions on {new Date(selectedDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+            </ThemedText>
+            <Pressable onPress={() => setSelectedDate(null)}>
+              <ThemedText style={styles.clearText}>Clear</ThemedText>
+            </Pressable>
+          </View>
+          
+          {daySessions.length === 0 ? (
+            <View style={styles.emptyState}>
+              <ThemedText style={styles.emptyText}>No sessions on this day</ThemedText>
+            </View>
+          ) : (
+            <View style={styles.sessionsList}>
+              {daySessions.map((session, index) => (
+                <Animated.View
+                  key={session.id}
+                  entering={FadeInDown.delay(index * 50).duration(300)}
+                  style={styles.sessionItem}
+                >
+                  <View style={[styles.sessionDot, { backgroundColor: getSessionColor(session.habitId) }]} />
+                  <View style={styles.sessionInfo}>
+                    <ThemedText style={styles.sessionName}>{getHabitName(session.habitId)}</ThemedText>
+                    <ThemedText style={styles.sessionTime}>{formatTime(session.startTime)}</ThemedText>
+                  </View>
+                  <ThemedText style={[styles.sessionDuration, { color: getSessionColor(session.habitId) }]}>
+                    {formatDuration(session.durationSeconds || 0)}
                   </ThemedText>
-                </View>
-                <ChevronRight size={20} color={Colors.dark.textSecondary} />
-              </Pressable>
-            );
-          })}
-        </View>
-      </Animated.View>
+                </Animated.View>
+              ))}
+            </View>
+          )}
+        </Animated.View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -192,7 +298,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   headerLeft: {
     width: 32,
@@ -208,6 +314,29 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  filterRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    marginBottom: Spacing.xl,
+  },
+  filterButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Colors.dark.backgroundSecondary,
+  },
+  filterText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: Colors.dark.textSecondary,
+  },
+  filterTextActive: {
+    color: "#FFFFFF",
+  },
   statsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -216,7 +345,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   calendarSection: {
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   sectionTitle: {
     fontSize: 17,
@@ -224,37 +353,60 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     marginBottom: Spacing.md,
   },
-  tracksSection: {
+  sessionsSection: {
     marginTop: Spacing.md,
   },
-  tracksList: {
-    gap: Spacing.sm,
-  },
-  trackRow: {
+  sessionsTitleRow: {
     flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    padding: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  clearText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#22C55E",
+  },
+  emptyState: {
+    padding: Spacing.xl,
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundDefault,
     borderRadius: BorderRadius.lg,
   },
-  trackIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.md,
-    justifyContent: "center",
-    alignItems: "center",
+  emptyText: {
+    fontSize: 14,
+    color: Colors.dark.textSecondary,
   },
-  trackInfo: {
+  sessionsList: {
+    gap: Spacing.sm,
+  },
+  sessionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.dark.backgroundDefault,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+  },
+  sessionDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  sessionInfo: {
     flex: 1,
     marginLeft: Spacing.md,
   },
-  trackName: {
+  sessionName: {
     fontSize: 15,
     fontWeight: "600",
     color: "#FFFFFF",
   },
-  trackStats: {
+  sessionTime: {
     fontSize: 12,
     color: Colors.dark.textSecondary,
-    marginTop: 2,
+  },
+  sessionDuration: {
+    fontSize: 16,
+    fontWeight: "700",
   },
 });
