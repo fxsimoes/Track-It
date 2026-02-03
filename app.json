@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Vibe Tracker",
-    "slug": "vibe-tracker",
+    "name": "Track It",
+    "slug": "track-it",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",

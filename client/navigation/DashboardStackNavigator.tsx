@@ -19,7 +19,7 @@ export default function DashboardStackNavigator() {
         name="Dashboard"
         component={DashboardScreen}
         options={{
-          headerTitle: () => <HeaderTitle title="Your Tracks" />,
+          headerTitle: () => <HeaderTitle title="Track It" />,
         }}
       />
     </Stack.Navigator>

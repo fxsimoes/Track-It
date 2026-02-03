@@ -1,8 +1,8 @@
-# Vibe Tracker
+# Track It
 
 ## Overview
 
-Vibe Tracker is a gamified habit tracking mobile application built with React Native and Expo. The app focuses on making discipline feel exciting through visual energy and active session tracking. It features four default habits with two types:
+Track It is a gamified habit tracking mobile application built with React Native and Expo. The app focuses on making discipline feel exciting through visual energy and active session tracking. It features four default habits with two types:
 - **Timed habits**: Physical Grind (Fitness), Deep Flow (Study/Work), Zen Home (Chores) - with count-up and countdown timers
 - **Boolean habit**: Loved Ones (Social) - daily check-in without timer
 
