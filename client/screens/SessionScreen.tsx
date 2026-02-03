@@ -199,7 +199,7 @@ export default function SessionScreen() {
       locations={[0, 0.6, 1]}
       style={styles.container}
     >
-      <View style={[styles.header, { paddingTop: insets.top + Spacing.lg }]}>
+      <View style={[styles.header, { paddingTop: insets.top + Spacing.md }]}>
         <Pressable
           onPress={handleClose}
           style={styles.closeButton}
@@ -228,7 +228,7 @@ export default function SessionScreen() {
         </View>
       </View>
 
-      <View style={[styles.controls, { paddingBottom: insets.bottom + Spacing["3xl"] }]}>
+      <View style={[styles.controls, { paddingBottom: insets.bottom + Spacing.xl }]}>
         <View style={styles.buttonRow}>
           <AnimatedPressable
             onPress={handleToggle}
@@ -300,27 +300,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   timer: {
-    fontSize: 48,
+    fontSize: 42,
     fontWeight: "700",
     color: "#FFFFFF",
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   habitName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "600",
     color: "rgba(255, 255, 255, 0.8)",
   },
   sessionInfo: {
-    marginTop: Spacing["3xl"],
+    marginTop: Spacing.xl,
     alignItems: "center",
   },
   sessionDate: {
-    fontSize: 16,
+    fontSize: 14,
     color: "rgba(255, 255, 255, 0.8)",
     marginBottom: Spacing.xs,
   },
   sessionNumber: {
-    fontSize: 14,
+    fontSize: 12,
     color: "rgba(255, 255, 255, 0.5)",
   },
   controls: {
