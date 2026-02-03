@@ -15,7 +15,7 @@ import { Habit, TrackType } from "@/types/habit";
 import { Gradients, BorderRadius, Spacing, Colors } from "@/constants/theme";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const CARD_WIDTH = SCREEN_WIDTH * 0.85;
+const CARD_WIDTH = SCREEN_WIDTH * 0.9;
 
 interface HabitCardProps {
   habit: Habit;
@@ -44,17 +44,17 @@ function getGradient(track: TrackType): string[] {
   }
 }
 
-function getIcon(icon: string, size: number = 32) {
+function getIcon(icon: string, size: number = 36) {
   const color = "#FFFFFF";
   switch (icon) {
     case "dumbbell":
-      return <Dumbbell size={size} color={color} strokeWidth={2} />;
+      return <Dumbbell size={size} color={color} strokeWidth={2.5} />;
     case "brain":
-      return <Brain size={size} color={color} strokeWidth={2} />;
+      return <Brain size={size} color={color} strokeWidth={2.5} />;
     case "home":
-      return <Home size={size} color={color} strokeWidth={2} />;
+      return <Home size={size} color={color} strokeWidth={2.5} />;
     default:
-      return <Dumbbell size={size} color={color} strokeWidth={2} />;
+      return <Dumbbell size={size} color={color} strokeWidth={2.5} />;
   }
 }
 
@@ -62,6 +62,19 @@ function getStreakColor(streak: number): string {
   if (streak >= 8) return "#EF4444";
   if (streak >= 4) return "#F97316";
   return "#F59E0B";
+}
+
+function getTrackLabel(track: TrackType): string {
+  switch (track) {
+    case "physical":
+      return "Fitness";
+    case "flow":
+      return "Study/Work";
+    case "zen":
+      return "Chores";
+    default:
+      return "";
+  }
 }
 
 export function HabitCard({ habit, onPress }: HabitCardProps) {
@@ -91,6 +104,7 @@ export function HabitCard({ habit, onPress }: HabitCardProps) {
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={[styles.container, animatedStyle]}
+      testID={`habit-card-${habit.id}`}
     >
       <LinearGradient
         colors={gradient as [string, string]}
@@ -98,30 +112,39 @@ export function HabitCard({ habit, onPress }: HabitCardProps) {
         end={{ x: 1, y: 1 }}
         style={styles.gradient}
       >
-        <View style={styles.iconContainer}>{getIcon(habit.icon)}</View>
-
-        <View style={styles.content}>
-          <ThemedText style={styles.name}>{habit.name}</ThemedText>
-          <ThemedText style={styles.sessions}>
-            {habit.totalSessions} sessions
-          </ThemedText>
-        </View>
-
-        <View style={styles.streakContainer}>
+        <View style={styles.topRow}>
+          <View style={styles.iconContainer}>{getIcon(habit.icon)}</View>
+          
           {habit.streak > 0 ? (
-            <>
+            <View style={styles.streakBadge}>
               <Flame
-                size={24}
+                size={20}
                 color={getStreakColor(habit.streak)}
                 fill={getStreakColor(habit.streak)}
               />
               <ThemedText style={styles.streakText}>{habit.streak}</ThemedText>
-            </>
+            </View>
           ) : null}
         </View>
 
-        <View style={styles.startButton}>
-          <ThemedText style={styles.startText}>START</ThemedText>
+        <View style={styles.content}>
+          <ThemedText style={styles.name}>{habit.name}</ThemedText>
+          <ThemedText style={styles.trackLabel}>{getTrackLabel(habit.track)}</ThemedText>
+        </View>
+
+        <View style={styles.statsRow}>
+          <View style={styles.statItem}>
+            <ThemedText style={styles.statValue}>{habit.totalSessions}</ThemedText>
+            <ThemedText style={styles.statLabel}>Sessions</ThemedText>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <ThemedText style={styles.statValue}>{habit.totalMinutes}</ThemedText>
+            <ThemedText style={styles.statLabel}>Minutes</ThemedText>
+          </View>
+          <View style={styles.startButton}>
+            <ThemedText style={styles.startText}>START</ThemedText>
+          </View>
         </View>
       </LinearGradient>
     </AnimatedPressable>
@@ -131,7 +154,7 @@ export function HabitCard({ habit, onPress }: HabitCardProps) {
 const styles = StyleSheet.create({
   container: {
     width: CARD_WIDTH,
-    height: 140,
+    height: 180,
     borderRadius: BorderRadius.xl,
     overflow: "hidden",
     marginBottom: Spacing.lg,
@@ -139,46 +162,80 @@ const styles = StyleSheet.create({
   },
   gradient: {
     flex: 1,
+    padding: Spacing.xl,
+    justifyContent: "space-between",
+  },
+  topRow: {
     flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing["2xl"],
+    justifyContent: "space-between",
+    alignItems: "flex-start",
   },
   iconContainer: {
-    width: 56,
-    height: 56,
+    width: 60,
+    height: 60,
     borderRadius: BorderRadius.lg,
     backgroundColor: "rgba(255, 255, 255, 0.2)",
     justifyContent: "center",
     alignItems: "center",
   },
-  content: {
-    flex: 1,
-    marginLeft: Spacing.lg,
-  },
-  name: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    marginBottom: Spacing.xs,
-  },
-  sessions: {
-    fontSize: 14,
-    color: "rgba(255, 255, 255, 0.8)",
-  },
-  streakContainer: {
+  streakBadge: {
     flexDirection: "row",
     alignItems: "center",
-    marginRight: Spacing.md,
+    backgroundColor: "rgba(0, 0, 0, 0.3)",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
   },
   streakText: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "700",
     color: "#FFFFFF",
     marginLeft: Spacing.xs,
   },
+  content: {
+    marginTop: Spacing.md,
+  },
+  name: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    marginBottom: Spacing.xs,
+  },
+  trackLabel: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "rgba(255, 255, 255, 0.75)",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.md,
+  },
+  statItem: {
+    alignItems: "center",
+  },
+  statValue: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  statLabel: {
+    fontSize: 12,
+    color: "rgba(255, 255, 255, 0.7)",
+    marginTop: 2,
+  },
+  statDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: "rgba(255, 255, 255, 0.3)",
+    marginHorizontal: Spacing.lg,
+  },
   startButton: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+    marginLeft: "auto",
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
     backgroundColor: "rgba(255, 255, 255, 0.25)",
     borderRadius: BorderRadius.full,
   },
@@ -186,5 +243,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     color: "#FFFFFF",
+    letterSpacing: 1,
   },
 });

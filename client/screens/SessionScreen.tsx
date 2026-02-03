@@ -10,8 +10,6 @@ import Animated, {
   withSpring,
   withRepeat,
   withSequence,
-  FadeIn,
-  FadeOut,
 } from "react-native-reanimated";
 import { X, Pause, Play, Check } from "lucide-react-native";
 
@@ -59,7 +57,8 @@ export default function SessionScreen() {
   const startTimeRef = useRef<Date>(new Date());
 
   const gradient = getGradient(habit.track);
-  const buttonScale = useSharedValue(1);
+  const pauseButtonScale = useSharedValue(1);
+  const finishButtonScale = useSharedValue(1);
   const pulseScale = useSharedValue(1);
 
   useEffect(() => {
@@ -139,23 +138,38 @@ export default function SessionScreen() {
 
   const handleClose = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+    }
     navigation.goBack();
   };
-
-  const buttonAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: buttonScale.value }],
-  }));
 
   const pulseAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pulseScale.value }],
   }));
 
-  const handleButtonPressIn = () => {
-    buttonScale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
+  const pauseButtonAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pauseButtonScale.value }],
+  }));
+
+  const finishButtonAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: finishButtonScale.value }],
+  }));
+
+  const handlePauseButtonPressIn = () => {
+    pauseButtonScale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
   };
 
-  const handleButtonPressOut = () => {
-    buttonScale.value = withSpring(1, { damping: 15, stiffness: 200 });
+  const handlePauseButtonPressOut = () => {
+    pauseButtonScale.value = withSpring(1, { damping: 15, stiffness: 200 });
+  };
+
+  const handleFinishButtonPressIn = () => {
+    finishButtonScale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
+  };
+
+  const handleFinishButtonPressOut = () => {
+    finishButtonScale.value = withSpring(1, { damping: 15, stiffness: 200 });
   };
 
   const progress = Math.min(elapsedSeconds / 3600, 1);
@@ -171,8 +185,9 @@ export default function SessionScreen() {
           onPress={handleClose}
           style={styles.closeButton}
           hitSlop={{ top: 20, bottom: 20, left: 20, right: 20 }}
+          testID="close-session-button"
         >
-          <X size={28} color="#FFFFFF" strokeWidth={2} />
+          <X size={28} color="#FFFFFF" strokeWidth={2.5} />
         </Pressable>
       </View>
 
@@ -189,43 +204,46 @@ export default function SessionScreen() {
         </ThemedText>
       </View>
 
-      <View style={[styles.controls, { paddingBottom: insets.bottom + Spacing["2xl"] }]}>
-        <AnimatedPressable
-          onPress={handleToggle}
-          onPressIn={handleButtonPressIn}
-          onPressOut={handleButtonPressOut}
-          style={[styles.controlButton, buttonAnimatedStyle]}
-        >
-          <LinearGradient
-            colors={gradient as [string, string]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.controlButtonGradient}
+      <View style={[styles.controls, { paddingBottom: insets.bottom + Spacing["3xl"] }]}>
+        <View style={styles.buttonRow}>
+          <AnimatedPressable
+            onPress={handleToggle}
+            onPressIn={handlePauseButtonPressIn}
+            onPressOut={handlePauseButtonPressOut}
+            style={[styles.controlButton, pauseButtonAnimatedStyle]}
+            testID="toggle-session-button"
           >
-            {isRunning ? (
-              <Pause size={32} color="#FFFFFF" fill="#FFFFFF" />
-            ) : (
-              <Play size={32} color="#FFFFFF" fill="#FFFFFF" />
-            )}
-            <ThemedText style={styles.controlButtonText}>
-              {isRunning ? "PAUSE" : "RESUME"}
-            </ThemedText>
-          </LinearGradient>
-        </AnimatedPressable>
-
-        {!isRunning && elapsedSeconds > 0 ? (
-          <Animated.View entering={FadeIn} exiting={FadeOut}>
-            <AnimatedPressable
-              onPress={handleFinish}
-              onPressIn={handleButtonPressIn}
-              onPressOut={handleButtonPressOut}
-              style={[styles.finishButton, buttonAnimatedStyle]}
+            <LinearGradient
+              colors={gradient as [string, string]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.controlButtonGradient}
             >
-              <Check size={24} color="#FFFFFF" strokeWidth={3} />
-              <ThemedText style={styles.finishButtonText}>FINISH</ThemedText>
-            </AnimatedPressable>
-          </Animated.View>
-        ) : null}
+              {isRunning ? (
+                <>
+                  <Pause size={28} color="#FFFFFF" fill="#FFFFFF" />
+                  <ThemedText style={styles.controlButtonText}>PAUSE</ThemedText>
+                </>
+              ) : (
+                <>
+                  <Play size={28} color="#FFFFFF" fill="#FFFFFF" />
+                  <ThemedText style={styles.controlButtonText}>RESUME</ThemedText>
+                </>
+              )}
+            </LinearGradient>
+          </AnimatedPressable>
+
+          <AnimatedPressable
+            onPress={handleFinish}
+            onPressIn={handleFinishButtonPressIn}
+            onPressOut={handleFinishButtonPressOut}
+            style={[styles.finishButton, finishButtonAnimatedStyle]}
+            testID="finish-session-button"
+          >
+            <Check size={24} color="#FFFFFF" strokeWidth={3} />
+            <ThemedText style={styles.finishButtonText}>FINISH</ThemedText>
+          </AnimatedPressable>
+        </View>
       </View>
     </LinearGradient>
   );
@@ -241,10 +259,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   closeButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: BorderRadius.full,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -271,12 +289,16 @@ const styles = StyleSheet.create({
   },
   controls: {
     alignItems: "center",
-    gap: Spacing.lg,
     paddingHorizontal: Spacing.lg,
   },
+  buttonRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.lg,
+  },
   controlButton: {
-    width: SCREEN_WIDTH * 0.6,
-    height: 64,
+    flex: 1,
+    height: 60,
     borderRadius: BorderRadius.full,
     overflow: "hidden",
   },
@@ -288,17 +310,18 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   controlButtonText: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "700",
     color: "#FFFFFF",
+    letterSpacing: 1,
   },
   finishButton: {
+    flex: 1,
+    height: 60,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
-    paddingHorizontal: Spacing["3xl"],
-    paddingVertical: Spacing.lg,
     backgroundColor: Colors.dark.success,
     borderRadius: BorderRadius.full,
   },
@@ -306,5 +329,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     color: "#FFFFFF",
+    letterSpacing: 1,
   },
 });
