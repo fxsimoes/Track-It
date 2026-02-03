@@ -14,7 +14,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CALENDAR_PADDING = Spacing.md;
 const GAP = 3;
 const CELL_SIZE = Math.floor((SCREEN_WIDTH - Spacing.lg * 2 - CALENDAR_PADDING * 2 - GAP * 6) / 7);
-const BOOL_ICON_SIZE = 10;
+const BOOL_ICON_SIZE = 14;
 
 type FilterType = "all" | string;
 

@@ -8,12 +8,13 @@ import Animated, {
   WithSpringConfig,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { Dumbbell, Brain, Home, Flame, Play, Timer, Heart, Check } from "lucide-react-native";
+import { Flame, Play, Timer, Check, Star } from "lucide-react-native";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Habit } from "@/types/habit";
 import { BorderRadius, Spacing, Colors } from "@/constants/theme";
 import { useThemeContext } from "@/context/ThemeContext";
+import { ICON_MAP } from "@/constants/icons";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CARD_WIDTH = SCREEN_WIDTH - Spacing.lg * 2;
@@ -38,19 +39,11 @@ const springConfig: WithSpringConfig = {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 function getIcon(icon: string, size: number = 28) {
-  const color = "#FFFFFF";
-  switch (icon) {
-    case "dumbbell":
-      return <Dumbbell size={size} color={color} strokeWidth={2.5} />;
-    case "brain":
-      return <Brain size={size} color={color} strokeWidth={2.5} />;
-    case "home":
-      return <Home size={size} color={color} strokeWidth={2.5} />;
-    case "heart":
-      return <Heart size={size} color={color} strokeWidth={2.5} />;
-    default:
-      return <Dumbbell size={size} color={color} strokeWidth={2.5} />;
+  const IconComponent = ICON_MAP[icon];
+  if (IconComponent) {
+    return <IconComponent size={size} color="#FFFFFF" strokeWidth={2.5} />;
   }
+  return <Star size={size} color="#FFFFFF" strokeWidth={2.5} />;
 }
 
 function getStreakColor(streak: number): string {
