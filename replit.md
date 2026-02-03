@@ -2,9 +2,18 @@
 
 ## Overview
 
-Vibe Tracker is a gamified habit tracking mobile application built with React Native and Expo. The app focuses on making discipline feel exciting through visual energy and active session tracking. It features three default "tracks" (Physical Grind, Deep Flow, Zen Home) with timer-based sessions, streak tracking, and a Hall of Fame for lifetime statistics.
+Vibe Tracker is a gamified habit tracking mobile application built with React Native and Expo. The app focuses on making discipline feel exciting through visual energy and active session tracking. It features four default habits with two types:
+- **Timed habits**: Physical Grind (Fitness), Deep Flow (Study/Work), Zen Home (Chores) - with count-up and countdown timers
+- **Boolean habit**: Loved Ones (Social) - daily check-in without timer
 
-The application uses a monorepo structure with client code (React Native/Expo), server code (Express), and shared types/schemas. It's designed with a dark, high-energy aesthetic featuring bold gradients and satisfying animations.
+The application uses a monorepo structure with client code (React Native/Expo), server code (Express), and shared types/schemas. It's designed with a dark, high-energy aesthetic featuring bold per-habit gradients and satisfying animations.
+
+## Recent Changes
+
+- **Per-habit color customization**: Each habit has its own color from an 18-color palette, customizable in Settings
+- **Boolean habit type**: "Loved Ones" habit uses tap-to-complete interface instead of timer
+- **Settings screen redesign**: Expandable habit list with color picker for each habit
+- **Hall of Fame improvements**: Filters by individual habits, calendar shows multi-habit days with stacked bars
 
 ## User Preferences
 
@@ -17,10 +26,23 @@ Preferred communication style: Simple, everyday language.
 - **Navigation**: React Navigation v7 with native stack and bottom tabs
   - Tab Bar with 2 main tabs (Dashboard, Hall of Fame)
   - Fullscreen modal for session tracking
+  - Settings screen accessible from both tabs
 - **State Management**: TanStack React Query for server state, local React state for UI
-- **Local Storage**: AsyncStorage for persisting habits, sessions, and stats on-device
+- **Local Storage**: AsyncStorage for persisting habits, sessions, stats, and theme settings
 - **Animations**: React Native Reanimated for smooth, performant animations
 - **Styling**: StyleSheet with custom theme constants, no CSS-in-JS libraries
+- **Icons**: Lucide-react-native for all UI icons
+
+### Habit Types
+- **Timed (type: "timed")**: Sessions with count-up or countdown timer, START button + timer modal
+- **Boolean (type: "boolean")**: Daily check-in with tap-to-complete, shows "Done today!" when completed
+
+### Color System
+- Each habit stores its own color in the `color` field
+- ThemeContext manages `habitColors` map for runtime color changes
+- `getHabitColor(habitId)` and `getHabitGradient(habitId)` for consistent color access
+- 18-color palette available: pinks, reds, oranges, yellows, greens, teals, blues, purples
+- Gradients can be toggled on/off via Settings
 
 ### Backend Architecture
 - **Framework**: Express 5 running on Node.js with TypeScript (tsx for development)
@@ -30,13 +52,18 @@ Preferred communication style: Simple, everyday language.
 
 ### Data Storage Solutions
 - **Client-side**: AsyncStorage for offline-first habit data persistence
+- **Theme Settings**: AsyncStorage stores gradient toggle and habit colors separately
 - **Server-side**: Drizzle ORM configured for PostgreSQL (schema defined but not fully implemented)
-- **Current Implementation**: MemStorage class for in-memory server storage (temporary)
 
-### Database Schema
-- Uses Drizzle ORM with PostgreSQL dialect
-- Current schema includes a basic `users` table with id, username, password
-- Schema validation with drizzle-zod for type-safe inserts
+### Key Files
+- `client/types/habit.ts`: Habit, Session, HabitStats types and DEFAULT_HABITS
+- `client/context/ThemeContext.tsx`: Per-habit color management
+- `client/lib/storage.ts`: AsyncStorage operations for habits, sessions, stats
+- `client/screens/DashboardScreen.tsx`: Main screen with habit cards
+- `client/screens/SettingsScreen.tsx`: Theme and per-habit color settings
+- `client/screens/HallOfFameScreen.tsx`: Lifetime stats and calendar
+- `client/components/HabitCard.tsx`: Habit card with timed/boolean variants
+- `client/components/FilterableCalendar.tsx`: Calendar with per-habit color visualization
 
 ### Path Aliases
 - `@/` maps to `./client/` directory

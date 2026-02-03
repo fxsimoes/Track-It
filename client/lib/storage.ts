@@ -1,25 +1,26 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Habit, Session, HabitStats, DEFAULT_HABITS } from "@/types/habit";
+import { Habit, Session, HabitStats, DEFAULT_HABITS, TrackType } from "@/types/habit";
 
 const HABITS_KEY = "habits";
 const SESSIONS_KEY = "sessions";
 const STATS_KEY = "stats";
-const INITIALIZED_KEY = "initialized_with_dummy";
+const INITIALIZED_KEY = "initialized_with_dummy_v2";
 
 function generateDummyData(): { sessions: Session[]; habits: Habit[]; stats: HabitStats } {
   const sessions: Session[] = [];
   const now = new Date();
 
   const habitData = [
-    { id: "1", track: "physical" },
-    { id: "2", track: "flow" },
-    { id: "3", track: "zen" },
+    { id: "physical", track: "physical" as TrackType },
+    { id: "flow", track: "flow" as TrackType },
+    { id: "zen", track: "zen" as TrackType },
   ];
 
   const habitStats: Record<string, { totalMinutes: number; totalSessions: number }> = {
-    "1": { totalMinutes: 0, totalSessions: 0 },
-    "2": { totalMinutes: 0, totalSessions: 0 },
-    "3": { totalMinutes: 0, totalSessions: 0 },
+    physical: { totalMinutes: 0, totalSessions: 0 },
+    flow: { totalMinutes: 0, totalSessions: 0 },
+    zen: { totalMinutes: 0, totalSessions: 0 },
+    social: { totalMinutes: 0, totalSessions: 0 },
   };
 
   const activeDaysSet = new Set<string>();
@@ -107,34 +108,52 @@ function generateDummyData(): { sessions: Session[]; habits: Habit[]; stats: Hab
 
   const habits: Habit[] = [
     {
-      id: "1",
+      id: "physical",
       name: "Physical Grind",
       icon: "dumbbell",
       track: "physical",
-      totalMinutes: habitStats["1"].totalMinutes,
-      totalSessions: habitStats["1"].totalSessions,
+      type: "timed",
+      color: "#EC4899",
+      totalMinutes: habitStats["physical"].totalMinutes,
+      totalSessions: habitStats["physical"].totalSessions,
       streak: Math.floor(Math.random() * 7) + 1,
       lastSessionDate: now.toISOString(),
     },
     {
-      id: "2",
+      id: "flow",
       name: "Deep Flow",
       icon: "brain",
       track: "flow",
-      totalMinutes: habitStats["2"].totalMinutes,
-      totalSessions: habitStats["2"].totalSessions,
+      type: "timed",
+      color: "#06B6D4",
+      totalMinutes: habitStats["flow"].totalMinutes,
+      totalSessions: habitStats["flow"].totalSessions,
       streak: Math.floor(Math.random() * 5) + 1,
       lastSessionDate: now.toISOString(),
     },
     {
-      id: "3",
+      id: "zen",
       name: "Zen Home",
       icon: "home",
       track: "zen",
-      totalMinutes: habitStats["3"].totalMinutes,
-      totalSessions: habitStats["3"].totalSessions,
+      type: "timed",
+      color: "#8B5CF6",
+      totalMinutes: habitStats["zen"].totalMinutes,
+      totalSessions: habitStats["zen"].totalSessions,
       streak: Math.floor(Math.random() * 3) + 1,
       lastSessionDate: now.toISOString(),
+    },
+    {
+      id: "social",
+      name: "Loved Ones",
+      icon: "heart",
+      track: "social",
+      type: "boolean",
+      color: "#F97316",
+      totalMinutes: 0,
+      totalSessions: 0,
+      streak: 0,
+      lastSessionDate: null,
     },
   ];
 
@@ -178,7 +197,19 @@ export async function getHabits(): Promise<Habit[]> {
     await initializeWithDummyData();
     const data = await AsyncStorage.getItem(HABITS_KEY);
     if (data) {
-      return JSON.parse(data);
+      const habits = JSON.parse(data) as Habit[];
+      const hasAllHabits = DEFAULT_HABITS.every((dh) =>
+        habits.some((h) => h.id === dh.id)
+      );
+      if (!hasAllHabits) {
+        const missingHabits = DEFAULT_HABITS.filter(
+          (dh) => !habits.some((h) => h.id === dh.id)
+        );
+        const updatedHabits = [...habits, ...missingHabits];
+        await AsyncStorage.setItem(HABITS_KEY, JSON.stringify(updatedHabits));
+        return updatedHabits;
+      }
+      return habits;
     }
     await AsyncStorage.setItem(HABITS_KEY, JSON.stringify(DEFAULT_HABITS));
     return DEFAULT_HABITS;
@@ -251,51 +282,52 @@ export async function getStats(): Promise<HabitStats> {
   }
 }
 
-export async function updateStats(newSession: Session): Promise<HabitStats> {
-  const stats = await getStats();
-  const habits = await getHabits();
+export async function updateStats(newSession: Session): Promise<void> {
+  try {
+    const stats = await getStats();
+    const sessions = await getSessions();
 
-  stats.totalMinutes += Math.floor(newSession.durationSeconds / 60);
-  stats.totalSessions += 1;
+    const durationMinutes = Math.floor((newSession.durationSeconds || 0) / 60);
+    stats.totalMinutes += durationMinutes;
+    stats.totalSessions += 1;
 
-  const maxStreak = Math.max(...habits.map((h) => h.streak));
-  if (maxStreak > stats.bestStreak) {
-    stats.bestStreak = maxStreak;
+    const activeDays = new Set(
+      sessions.map((s) => new Date(s.startTime).toDateString())
+    );
+    activeDays.add(new Date(newSession.startTime).toDateString());
+    stats.activeDays = activeDays.size;
+
+    const habits = await getHabits();
+    const maxStreak = Math.max(...habits.map((h) => h.streak));
+    if (maxStreak > stats.bestStreak) {
+      stats.bestStreak = maxStreak;
+    }
+
+    await AsyncStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  } catch (error) {
+    console.error("Error updating stats:", error);
   }
-
-  const sessions = await getSessions();
-  const uniqueDays = new Set(
-    sessions.map((s) => new Date(s.startTime).toDateString())
-  );
-  stats.activeDays = uniqueDays.size;
-
-  await AsyncStorage.setItem(STATS_KEY, JSON.stringify(stats));
-  return stats;
 }
 
-export function isToday(dateString: string | null): boolean {
-  if (!dateString) return false;
+export function isToday(dateString: string): boolean {
   const date = new Date(dateString);
   const today = new Date();
-  return date.toDateString() === today.toDateString();
+  return (
+    date.getDate() === today.getDate() &&
+    date.getMonth() === today.getMonth() &&
+    date.getFullYear() === today.getFullYear()
+  );
 }
 
-export function isYesterday(dateString: string | null): boolean {
-  if (!dateString) return false;
+export function isYesterday(dateString: string): boolean {
   const date = new Date(dateString);
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  return date.toDateString() === yesterday.toDateString();
-}
-
-export function calculateStreak(habit: Habit): number {
-  if (isToday(habit.lastSessionDate)) {
-    return habit.streak;
-  }
-  if (isYesterday(habit.lastSessionDate)) {
-    return habit.streak;
-  }
-  return 0;
+  return (
+    date.getDate() === yesterday.getDate() &&
+    date.getMonth() === yesterday.getMonth() &&
+    date.getFullYear() === yesterday.getFullYear()
+  );
 }
 
 export async function clearAllData(): Promise<void> {

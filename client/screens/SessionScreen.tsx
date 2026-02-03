@@ -16,7 +16,7 @@ import { X, Pause, Play, Check } from "lucide-react-native";
 import { ThemedText } from "@/components/ThemedText";
 import { CircularProgress } from "@/components/CircularProgress";
 import { ConfirmModal } from "@/components/ConfirmModal";
-import { Habit, TrackType, Session } from "@/types/habit";
+import { Habit, Session } from "@/types/habit";
 import { getHabits, saveHabits, saveSession, updateStats, isToday } from "@/lib/storage";
 import { BorderRadius, Spacing, Colors } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -46,7 +46,7 @@ export default function SessionScreen() {
   const navigation = useNavigation();
   const route = useRoute<SessionRouteProp>();
   const { habit, countdownMinutes } = route.params;
-  const { getTrackColors, useGradients } = useThemeContext();
+  const { getHabitGradient, useGradients } = useThemeContext();
 
   const isCountdown = countdownMinutes !== undefined && countdownMinutes > 0;
   const initialSeconds = isCountdown ? countdownMinutes * 60 : 0;
@@ -59,7 +59,7 @@ export default function SessionScreen() {
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<Date>(new Date());
 
-  const colors = getTrackColors(habit.track);
+  const colors = getHabitGradient(habit.id);
   const gradient = useGradients ? colors : [colors[1], colors[1]];
   const pauseButtonScale = useSharedValue(1);
   const finishButtonScale = useSharedValue(1);
@@ -89,6 +89,7 @@ export default function SessionScreen() {
                 clearInterval(intervalRef.current);
               }
               setCountdownComplete(true);
+              setIsRunning(false);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               return 0;
             }
@@ -96,10 +97,8 @@ export default function SessionScreen() {
           });
         }
       }, 1000);
-    } else {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
+    } else if (intervalRef.current) {
+      clearInterval(intervalRef.current);
     }
 
     return () => {
@@ -109,71 +108,75 @@ export default function SessionScreen() {
     };
   }, [isRunning, isCountdown]);
 
-  const handleToggle = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const handlePauseResume = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsRunning(!isRunning);
   };
 
-  const handleFinishPress = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  const handleCancel = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowConfirmModal(true);
   };
 
-  const handleConfirmFinish = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  const handleConfirmCancel = () => {
     setShowConfirmModal(false);
+    navigation.goBack();
+  };
 
+  const handleFinish = async () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
     }
 
-    const minutes = Math.ceil(elapsedSeconds / 60);
-
-    const newSession: Session = {
-      id: Date.now().toString(),
+    const endTime = new Date();
+    const session: Session = {
+      id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       habitId: habit.id,
       startTime: startTimeRef.current.toISOString(),
-      endTime: new Date().toISOString(),
+      endTime: endTime.toISOString(),
       durationSeconds: elapsedSeconds,
       completed: true,
     };
 
-    await saveSession(newSession);
+    await saveSession(session);
 
     const habits = await getHabits();
-    const updatedHabits = habits.map((h) => {
-      if (h.id === habit.id) {
-        const wasActiveToday = h.lastSessionDate && isToday(h.lastSessionDate);
-        const wasActiveYesterday = h.lastSessionDate && 
-          new Date(h.lastSessionDate).toDateString() === 
-          new Date(Date.now() - 86400000).toDateString();
+    const habitIndex = habits.findIndex((h) => h.id === habit.id);
+    
+    if (habitIndex !== -1) {
+      const updatedHabit = { ...habits[habitIndex] };
+      updatedHabit.totalSessions += 1;
+      updatedHabit.totalMinutes += Math.floor(elapsedSeconds / 60);
 
-        return {
-          ...h,
-          totalSessions: h.totalSessions + 1,
-          totalMinutes: h.totalMinutes + minutes,
-          lastSessionDate: new Date().toISOString(),
-          streak: wasActiveYesterday && !wasActiveToday ? h.streak + 1 : wasActiveToday ? h.streak : 1,
-        };
+      if (updatedHabit.lastSessionDate) {
+        if (isToday(updatedHabit.lastSessionDate)) {
+        } else {
+          const yesterday = new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          const lastSession = new Date(updatedHabit.lastSessionDate);
+          if (
+            lastSession.getDate() === yesterday.getDate() &&
+            lastSession.getMonth() === yesterday.getMonth() &&
+            lastSession.getFullYear() === yesterday.getFullYear()
+          ) {
+            updatedHabit.streak += 1;
+          } else {
+            updatedHabit.streak = 1;
+          }
+        }
+      } else {
+        updatedHabit.streak = 1;
       }
-      return h;
-    });
-
-    await saveHabits(updatedHabits);
-    await updateStats(newSession);
-
-    navigation.goBack();
-  };
-
-  const handleCancelFinish = () => {
-    setShowConfirmModal(false);
-  };
-
-  const handleClose = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
+      
+      updatedHabit.lastSessionDate = endTime.toISOString();
+      habits[habitIndex] = updatedHabit;
+      await saveHabits(habits);
     }
+
+    await updateStats(session);
+
     navigation.goBack();
   };
 
@@ -189,122 +192,109 @@ export default function SessionScreen() {
     transform: [{ scale: finishButtonScale.value }],
   }));
 
-  const handlePauseButtonPressIn = () => {
-    pauseButtonScale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
-  };
-
-  const handlePauseButtonPressOut = () => {
-    pauseButtonScale.value = withSpring(1, { damping: 15, stiffness: 200 });
-  };
-
-  const handleFinishButtonPressIn = () => {
-    finishButtonScale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
-  };
-
-  const handleFinishButtonPressOut = () => {
-    finishButtonScale.value = withSpring(1, { damping: 15, stiffness: 200 });
-  };
-
   const displayTime = isCountdown ? remainingSeconds : elapsedSeconds;
-  const progress = isCountdown 
-    ? (initialSeconds - remainingSeconds) / initialSeconds
-    : Math.min(elapsedSeconds / 3600, 1);
+  const progress = isCountdown && initialSeconds > 0 
+    ? (initialSeconds - remainingSeconds) / initialSeconds 
+    : 0;
 
   return (
     <LinearGradient
-      colors={[Colors.dark.backgroundRoot, gradient[0], gradient[1]]}
-      locations={[0, 0.6, 1]}
+      colors={gradient as [string, string]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={styles.container}
     >
-      <View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}>
-        <Pressable
-          onPress={handleClose}
-          style={styles.closeButton}
-          hitSlop={{ top: 20, bottom: 20, left: 20, right: 20 }}
-          testID="close-session-button"
-        >
-          <X size={24} color="#FFFFFF" strokeWidth={2.5} />
-        </Pressable>
-        
-        {isCountdown ? (
-          <View style={styles.countdownBadge}>
-            <ThemedText style={styles.countdownBadgeText}>
-              {countdownMinutes} min countdown
+      <View style={[styles.content, { paddingTop: insets.top + Spacing.lg }]}>
+        <View style={styles.header}>
+          <Pressable
+            onPress={handleCancel}
+            style={styles.cancelButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <X size={28} color="#FFFFFF" strokeWidth={2.5} />
+          </Pressable>
+          <View style={styles.headerInfo}>
+            <ThemedText style={styles.habitName}>{habit.name}</ThemedText>
+            <ThemedText style={styles.startTime}>
+              Started {formatStartTime(startTimeRef.current)}
             </ThemedText>
           </View>
-        ) : null}
-      </View>
-
-      <View style={styles.content}>
-        <Animated.View style={[styles.progressWrapper, pulseAnimatedStyle]}>
-          <CircularProgress 
-            progress={progress} 
-            color={countdownComplete ? Colors.dark.success : gradient[1]}
-          >
-            <ThemedText style={[
-              styles.timer,
-              countdownComplete && styles.timerComplete
-            ]}>
-              {formatTime(displayTime)}
-            </ThemedText>
-            <ThemedText style={styles.habitName}>{habit.name}</ThemedText>
-          </CircularProgress>
-        </Animated.View>
-
-        <View style={styles.sessionInfo}>
-          <ThemedText style={styles.sessionDate}>
-            {formatStartTime(startTimeRef.current)}
-          </ThemedText>
-          <ThemedText style={styles.sessionNumber}>
-            Session #{habit.totalSessions + 1}
-          </ThemedText>
+          <View style={styles.headerSpacer} />
         </View>
-      </View>
 
-      <View style={[styles.controls, { paddingBottom: insets.bottom + Spacing.lg }]}>
-        <View style={styles.buttonRow}>
-          <AnimatedPressable
-            onPress={handleToggle}
-            onPressIn={handlePauseButtonPressIn}
-            onPressOut={handlePauseButtonPressOut}
-            style={[styles.controlButton, styles.pauseButton, pauseButtonAnimatedStyle]}
-            testID="toggle-session-button"
-          >
-            {isRunning ? (
-              <>
-                <Pause size={22} color="#FFFFFF" fill="#FFFFFF" />
-                <ThemedText style={styles.controlButtonText}>PAUSE</ThemedText>
-              </>
+        <View style={styles.timerContainer}>
+          <Animated.View style={pulseAnimatedStyle}>
+            {isCountdown ? (
+              <CircularProgress
+                progress={progress}
+                color="#FFFFFF"
+              >
+                <View style={styles.timerContent}>
+                  <ThemedText style={styles.timerLabel}>
+                    {countdownComplete ? "COMPLETE!" : "REMAINING"}
+                  </ThemedText>
+                  <ThemedText style={styles.timerText}>{formatTime(displayTime)}</ThemedText>
+                  <ThemedText style={styles.elapsedLabel}>
+                    {elapsedSeconds > 0 ? `${formatTime(elapsedSeconds)} elapsed` : ""}
+                  </ThemedText>
+                </View>
+              </CircularProgress>
             ) : (
-              <>
-                <Play size={22} color="#FFFFFF" fill="#FFFFFF" />
-                <ThemedText style={styles.controlButtonText}>RESUME</ThemedText>
-              </>
+              <View style={styles.countUpContainer}>
+                <ThemedText style={styles.timerLabel}>ELAPSED TIME</ThemedText>
+                <ThemedText style={styles.timerText}>{formatTime(displayTime)}</ThemedText>
+              </View>
             )}
-          </AnimatedPressable>
+          </Animated.View>
+        </View>
+
+        <View style={[styles.controls, { paddingBottom: insets.bottom + Spacing.xl }]}>
+          {!countdownComplete ? (
+            <AnimatedPressable
+              onPress={handlePauseResume}
+              onPressIn={() => {
+                pauseButtonScale.value = withSpring(0.9);
+              }}
+              onPressOut={() => {
+                pauseButtonScale.value = withSpring(1);
+              }}
+              style={[styles.pauseButton, pauseButtonAnimatedStyle]}
+            >
+              {isRunning ? (
+                <Pause size={32} color="#FFFFFF" fill="#FFFFFF" />
+              ) : (
+                <Play size={32} color="#FFFFFF" fill="#FFFFFF" />
+              )}
+            </AnimatedPressable>
+          ) : null}
 
           <AnimatedPressable
-            onPress={handleFinishPress}
-            onPressIn={handleFinishButtonPressIn}
-            onPressOut={handleFinishButtonPressOut}
-            style={[styles.controlButton, styles.finishButton, finishButtonAnimatedStyle]}
-            testID="finish-session-button"
+            onPress={handleFinish}
+            onPressIn={() => {
+              finishButtonScale.value = withSpring(0.95);
+            }}
+            onPressOut={() => {
+              finishButtonScale.value = withSpring(1);
+            }}
+            style={[styles.finishButton, finishButtonAnimatedStyle]}
           >
-            <Check size={22} color="#FFFFFF" strokeWidth={3} />
-            <ThemedText style={styles.controlButtonText}>FINISH</ThemedText>
+            <Check size={24} color="#FFFFFF" strokeWidth={3} />
+            <ThemedText style={styles.finishText}>
+              {countdownComplete ? "SAVE SESSION" : "FINISH"}
+            </ThemedText>
           </AnimatedPressable>
         </View>
       </View>
 
       <ConfirmModal
         visible={showConfirmModal}
-        title="Finish Session?"
-        message={`You've been working for ${formatTime(elapsedSeconds)}. Are you sure you want to end this session?`}
-        confirmText="Yes, Finish"
+        title="Cancel Session?"
+        message="Are you sure you want to cancel this session? Your progress will not be saved."
+        confirmText="Cancel Session"
         cancelText="Keep Going"
-        onConfirm={handleConfirmFinish}
-        onCancel={handleCancelFinish}
-        confirmColor={Colors.dark.success}
+        onConfirm={handleConfirmCancel}
+        onCancel={() => setShowConfirmModal(false)}
+        confirmColor="#EF4444"
       />
     </LinearGradient>
   );
@@ -314,104 +304,105 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  content: {
+    flex: 1,
+    paddingHorizontal: Spacing.lg,
+  },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    zIndex: 10,
+    justifyContent: "space-between",
   },
-  closeButton: {
+  cancelButton: {
     width: 44,
     height: 44,
     borderRadius: BorderRadius.full,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
+    backgroundColor: "rgba(0, 0, 0, 0.2)",
     justifyContent: "center",
     alignItems: "center",
   },
-  countdownBadge: {
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.full,
-  },
-  countdownBadgeText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "rgba(255, 255, 255, 0.8)",
-  },
-  content: {
+  headerInfo: {
     flex: 1,
-    justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-  },
-  progressWrapper: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  timer: {
-    fontSize: 38,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    marginBottom: Spacing.xs,
-  },
-  timerComplete: {
-    color: Colors.dark.success,
+    marginHorizontal: Spacing.md,
   },
   habitName: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "rgba(255, 255, 255, 0.8)",
-  },
-  sessionInfo: {
-    marginTop: Spacing.xl,
-    alignItems: "center",
-  },
-  sessionDate: {
-    fontSize: 13,
-    color: "rgba(255, 255, 255, 0.8)",
-    marginBottom: Spacing.xs,
-  },
-  sessionNumber: {
-    fontSize: 11,
-    color: "rgba(255, 255, 255, 0.5)",
-  },
-  controls: {
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-  },
-  buttonRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  controlButton: {
-    flex: 1,
-    height: 52,
-    borderRadius: BorderRadius.full,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  pauseButton: {
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    borderWidth: 2,
-    borderColor: "rgba(255, 255, 255, 0.3)",
-  },
-  finishButton: {
-    backgroundColor: "#22C55E",
-    shadowColor: "#22C55E",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  controlButtonText: {
-    fontSize: 14,
+    fontSize: 20,
     fontWeight: "700",
     color: "#FFFFFF",
-    letterSpacing: 0.5,
+    textAlign: "center",
+  },
+  startTime: {
+    fontSize: 13,
+    color: "rgba(255, 255, 255, 0.7)",
+    marginTop: 4,
+  },
+  headerSpacer: {
+    width: 44,
+  },
+  timerContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  timerContent: {
+    alignItems: "center",
+  },
+  countUpContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    width: SCREEN_WIDTH * 0.7,
+    height: SCREEN_WIDTH * 0.7,
+    borderRadius: SCREEN_WIDTH * 0.35,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    borderWidth: 12,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+  },
+  timerLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "rgba(255, 255, 255, 0.7)",
+    letterSpacing: 2,
+    marginBottom: Spacing.sm,
+  },
+  timerText: {
+    fontSize: 64,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    fontVariant: ["tabular-nums"],
+  },
+  elapsedLabel: {
+    fontSize: 14,
+    color: "rgba(255, 255, 255, 0.6)",
+    marginTop: Spacing.sm,
+  },
+  controls: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.lg,
+  },
+  pauseButton: {
+    width: 72,
+    height: 72,
+    borderRadius: BorderRadius.full,
+    backgroundColor: "rgba(0, 0, 0, 0.3)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  finishButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
+    backgroundColor: "rgba(255, 255, 255, 0.25)",
+    borderRadius: BorderRadius.full,
+    gap: Spacing.sm,
+  },
+  finishText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    letterSpacing: 1,
   },
 });

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { StyleSheet, View, ScrollView, RefreshControl, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -6,27 +6,43 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { Dumbbell, Brain, Home, Calendar, Settings } from "lucide-react-native";
+import { Dumbbell, Brain, Home, Calendar, Settings, Heart } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatCard } from "@/components/StatCard";
 import { FilterableCalendar } from "@/components/FilterableCalendar";
-import { Habit, HabitStats, Session, TrackType } from "@/types/habit";
+import { Habit, Session } from "@/types/habit";
 import { getHabits, getSessions } from "@/lib/storage";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useThemeContext } from "@/context/ThemeContext";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
-type FilterType = "all" | "physical" | "flow" | "zen";
+type FilterType = "all" | string;
+
+function getHabitIcon(icon: string, size: number = 16) {
+  const color = "#FFFFFF";
+  switch (icon) {
+    case "dumbbell":
+      return <Dumbbell size={size} color={color} strokeWidth={2.5} />;
+    case "brain":
+      return <Brain size={size} color={color} strokeWidth={2.5} />;
+    case "home":
+      return <Home size={size} color={color} strokeWidth={2.5} />;
+    case "heart":
+      return <Heart size={size} color={color} strokeWidth={2.5} />;
+    default:
+      return <Calendar size={size} color={color} strokeWidth={2.5} />;
+  }
+}
 
 export default function HallOfFameScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const navigation = useNavigation<NavigationProp>();
-  const { getTrackColors, getTrackPrimaryColor } = useThemeContext();
+  const { getHabitColor, getHabitGradient, initializeHabitColors } = useThemeContext();
 
   const [habits, setHabits] = useState<Habit[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -42,7 +58,8 @@ export default function HallOfFameScreen() {
     ]);
     setHabits(habitsData);
     setSessions(sessionsData);
-  }, []);
+    initializeHabitColors(habitsData);
+  }, [initializeHabitColors]);
 
   useFocusEffect(
     useCallback(() => {
@@ -66,22 +83,14 @@ export default function HallOfFameScreen() {
     setActiveFilter(filter);
   };
 
-  const habitTrackMap = useMemo(() => {
-    const map: Record<string, TrackType> = {};
-    habits.forEach((h) => {
-      map[h.id] = h.track;
-    });
-    return map;
-  }, [habits]);
-
   const filteredSessions = useMemo(() => {
     if (activeFilter === "all") return sessions;
-    return sessions.filter((s) => habitTrackMap[s.habitId] === activeFilter);
-  }, [sessions, activeFilter, habitTrackMap]);
+    return sessions.filter((s) => s.habitId === activeFilter);
+  }, [sessions, activeFilter]);
 
   const filteredHabits = useMemo(() => {
     if (activeFilter === "all") return habits;
-    return habits.filter((h) => h.track === activeFilter);
+    return habits.filter((h) => h.id === activeFilter);
   }, [habits, activeFilter]);
 
   const stats = useMemo(() => {
@@ -125,25 +134,22 @@ export default function HallOfFameScreen() {
   };
 
   const getSessionColor = (habitId: string): string => {
-    const track = habitTrackMap[habitId];
-    return track ? getTrackPrimaryColor(track) : Colors.dark.textSecondary;
+    return getHabitColor(habitId);
   };
 
-  const filters: { key: FilterType; label: string; icon: React.ReactNode }[] = [
-    { key: "all", label: "All", icon: <Calendar size={16} color="#FFFFFF" /> },
-    { key: "physical", label: "Fitness", icon: <Dumbbell size={16} color="#FFFFFF" /> },
-    { key: "flow", label: "Focus", icon: <Brain size={16} color="#FFFFFF" /> },
-    { key: "zen", label: "Home", icon: <Home size={16} color="#FFFFFF" /> },
+  const filters: { key: FilterType; label: string; icon: string }[] = [
+    { key: "all", label: "All", icon: "calendar" },
+    ...habits.map((h) => ({ key: h.id, label: h.name.split(" ")[0], icon: h.icon })),
   ];
 
   const getFilterColor = (filter: FilterType): string => {
     if (filter === "all") return "#FFFFFF";
-    return getTrackPrimaryColor(filter);
+    return getHabitColor(filter);
   };
 
-  const getStatsGradient = (): string[] => {
+  const getStatsGradient = (): [string, string] => {
     if (activeFilter === "all") return ["#F59E0B", "#EF4444"];
-    return getTrackColors(activeFilter);
+    return getHabitGradient(activeFilter);
   };
 
   return (
@@ -181,26 +187,31 @@ export default function HallOfFameScreen() {
 
       <Animated.View
         entering={FadeInDown.delay(100).duration(400).springify()}
-        style={styles.filterRow}
       >
-        {filters.map((filter) => (
-          <Pressable
-            key={filter.key}
-            onPress={() => handleFilterPress(filter.key)}
-            style={[
-              styles.filterButton,
-              activeFilter === filter.key && { backgroundColor: getFilterColor(filter.key) },
-            ]}
-          >
-            {filter.icon}
-            <ThemedText style={[
-              styles.filterText,
-              activeFilter === filter.key && styles.filterTextActive,
-            ]}>
-              {filter.label}
-            </ThemedText>
-          </Pressable>
-        ))}
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+        >
+          {filters.map((filter) => (
+            <Pressable
+              key={filter.key}
+              onPress={() => handleFilterPress(filter.key)}
+              style={[
+                styles.filterButton,
+                activeFilter === filter.key && { backgroundColor: getFilterColor(filter.key) },
+              ]}
+            >
+              {getHabitIcon(filter.icon, 14)}
+              <ThemedText style={[
+                styles.filterText,
+                activeFilter === filter.key && styles.filterTextActive,
+              ]}>
+                {filter.label}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </ScrollView>
       </Animated.View>
 
       <View style={styles.statsGrid}>
@@ -316,9 +327,8 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: "row",
-    justifyContent: "center",
     gap: Spacing.sm,
-    marginBottom: Spacing.xl,
+    paddingBottom: Spacing.lg,
   },
   filterButton: {
     flexDirection: "row",

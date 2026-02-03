@@ -1,37 +1,17 @@
 import React from "react";
 import { View, StyleSheet } from "react-native";
-import { TrackType } from "@/types/habit";
-import { useThemeContext } from "@/context/ThemeContext";
 import { BorderRadius } from "@/constants/theme";
 
 interface SquarePieDayProps {
   size: number;
-  tracks: {
-    physical: number;
-    flow: number;
-    zen: number;
-  };
+  segments: { habitId: string; minutes: number; color: string }[];
 }
 
-export function SquarePieDay({ size, tracks }: SquarePieDayProps) {
-  const { getTrackPrimaryColor } = useThemeContext();
+export function SquarePieDay({ size, segments }: SquarePieDayProps) {
+  const total = segments.reduce((sum, s) => sum + s.minutes, 0);
   
-  const { physical, flow, zen } = tracks;
-  const total = physical + flow + zen;
-  
-  if (total === 0) {
+  if (total === 0 || segments.length === 0) {
     return null;
-  }
-
-  const segments: { track: TrackType; value: number; color: string }[] = [];
-  if (physical > 0) {
-    segments.push({ track: "physical", value: physical, color: getTrackPrimaryColor("physical") });
-  }
-  if (flow > 0) {
-    segments.push({ track: "flow", value: flow, color: getTrackPrimaryColor("flow") });
-  }
-  if (zen > 0) {
-    segments.push({ track: "zen", value: zen, color: getTrackPrimaryColor("zen") });
   }
 
   if (segments.length === 1) {
@@ -43,10 +23,10 @@ export function SquarePieDay({ size, tracks }: SquarePieDayProps) {
   return (
     <View style={[styles.container, { width: size, height: size }]}>
       {segments.map((segment, index) => {
-        const heightPercent = (segment.value / total) * 100;
+        const heightPercent = (segment.minutes / total) * 100;
         return (
           <View
-            key={segment.track}
+            key={`${segment.habitId}-${index}`}
             style={{
               width: "100%",
               height: `${heightPercent}%`,

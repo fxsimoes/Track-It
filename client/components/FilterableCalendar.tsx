@@ -6,7 +6,7 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { SquarePieDay } from "@/components/SquarePieDay";
-import { Session, Habit, TrackType } from "@/types/habit";
+import { Session, Habit } from "@/types/habit";
 import { BorderRadius, Spacing, Colors } from "@/constants/theme";
 import { useThemeContext } from "@/context/ThemeContext";
 
@@ -15,7 +15,7 @@ const CALENDAR_PADDING = Spacing.md;
 const GAP = 3;
 const CELL_SIZE = Math.floor((SCREEN_WIDTH - Spacing.lg * 2 - CALENDAR_PADDING * 2 - GAP * 6) / 7);
 
-type FilterType = "all" | "physical" | "flow" | "zen";
+type FilterType = "all" | string;
 
 interface FilterableCalendarProps {
   sessions: Session[];
@@ -30,16 +30,7 @@ interface FilterableCalendarProps {
 interface DayData {
   date: Date;
   dateString: string;
-  tracks: {
-    physical: number;
-    flow: number;
-    zen: number;
-  };
-  trackMinutes: {
-    physical: number;
-    flow: number;
-    zen: number;
-  };
+  habitMinutes: Record<string, number>;
   isCurrentMonth: boolean;
 }
 
@@ -54,8 +45,7 @@ function getMonthDays(year: number, month: number): DayData[] {
     days.push({
       date: padDate,
       dateString: padDate.toDateString(),
-      tracks: { physical: 0, flow: 0, zen: 0 },
-      trackMinutes: { physical: 0, flow: 0, zen: 0 },
+      habitMinutes: {},
       isCurrentMonth: false,
     });
   }
@@ -65,8 +55,7 @@ function getMonthDays(year: number, month: number): DayData[] {
     days.push({
       date,
       dateString: date.toDateString(),
-      tracks: { physical: 0, flow: 0, zen: 0 },
-      trackMinutes: { physical: 0, flow: 0, zen: 0 },
+      habitMinutes: {},
       isCurrentMonth: true,
     });
   }
@@ -78,8 +67,7 @@ function getMonthDays(year: number, month: number): DayData[] {
       days.push({
         date: padDate,
         dateString: padDate.toDateString(),
-        tracks: { physical: 0, flow: 0, zen: 0 },
-        trackMinutes: { physical: 0, flow: 0, zen: 0 },
+        habitMinutes: {},
         isCurrentMonth: false,
       });
     }
@@ -97,7 +85,7 @@ export function FilterableCalendar({
   currentMonth,
   onMonthChange,
 }: FilterableCalendarProps) {
-  const { getTrackPrimaryColor } = useThemeContext();
+  const { getHabitColor } = useThemeContext();
 
   const now = new Date();
   const year = currentMonth.getFullYear();
@@ -105,23 +93,15 @@ export function FilterableCalendar({
 
   const days = getMonthDays(year, month);
 
-  const habitTrackMap: Record<string, TrackType> = {};
-  habits.forEach((h) => {
-    habitTrackMap[h.id] = h.track;
-  });
-
   sessions.forEach((session) => {
     const sessionDate = new Date(session.startTime);
     const dayIndex = days.findIndex(
       (d) => d.dateString === sessionDate.toDateString()
     );
     if (dayIndex !== -1) {
-      const track = habitTrackMap[session.habitId];
-      if (track) {
-        const minutes = Math.floor((session.durationSeconds || 0) / 60);
-        days[dayIndex].tracks[track] += 1;
-        days[dayIndex].trackMinutes[track] += minutes;
-      }
+      const minutes = Math.floor((session.durationSeconds || 0) / 60);
+      const habitId = session.habitId;
+      days[dayIndex].habitMinutes[habitId] = (days[dayIndex].habitMinutes[habitId] || 0) + minutes;
     }
   });
 
@@ -169,39 +149,42 @@ export function FilterableCalendar({
     rows.push(days.slice(i, i + 7));
   }
 
-  const getDayBackground = (day: DayData): string => {
-    if (!day.isCurrentMonth) return "transparent";
+  const getDayData = (day: DayData): { bgColor: string; segments: { habitId: string; minutes: number; color: string }[] } => {
+    if (!day.isCurrentMonth) {
+      return { bgColor: "transparent", segments: [] };
+    }
+
+    const entries = Object.entries(day.habitMinutes).filter(([_, mins]) => mins > 0);
     
-    const { physical, flow, zen } = day.trackMinutes;
-    const total = physical + flow + zen;
-    
-    if (total === 0) return Colors.dark.backgroundSecondary;
-    
+    if (entries.length === 0) {
+      return { bgColor: Colors.dark.backgroundSecondary, segments: [] };
+    }
+
     if (activeFilter !== "all") {
-      const minutes = day.trackMinutes[activeFilter];
-      if (minutes === 0) return Colors.dark.backgroundSecondary;
+      const minutes = day.habitMinutes[activeFilter] || 0;
+      if (minutes === 0) {
+        return { bgColor: Colors.dark.backgroundSecondary, segments: [] };
+      }
+      const color = getHabitColor(activeFilter);
       const intensity = Math.min(minutes / 60, 1);
-      const color = getTrackPrimaryColor(activeFilter);
-      return `${color}${Math.round(intensity * 200 + 55).toString(16).padStart(2, "0")}`;
+      return { 
+        bgColor: `${color}${Math.round(intensity * 200 + 55).toString(16).padStart(2, "0")}`,
+        segments: [],
+      };
     }
 
-    const activeTracks = [physical, flow, zen].filter(Boolean).length;
-    if (activeTracks === 1) {
-      if (physical > 0) return getTrackPrimaryColor("physical");
-      if (flow > 0) return getTrackPrimaryColor("flow");
-      if (zen > 0) return getTrackPrimaryColor("zen");
+    if (entries.length === 1) {
+      const [habitId] = entries[0];
+      return { bgColor: getHabitColor(habitId), segments: [] };
     }
 
-    return "transparent";
-  };
+    const segments = entries.map(([habitId, minutes]) => ({
+      habitId,
+      minutes,
+      color: getHabitColor(habitId),
+    }));
 
-  const shouldShowPie = (day: DayData): boolean => {
-    if (!day.isCurrentMonth) return false;
-    if (activeFilter !== "all") return false;
-    
-    const { physical, flow, zen } = day.trackMinutes;
-    const activeTracks = [physical, flow, zen].filter(Boolean).length;
-    return activeTracks > 1;
+    return { bgColor: "transparent", segments };
   };
 
   return (
@@ -233,8 +216,8 @@ export function FilterableCalendar({
             {row.map((day, dayIndex) => {
               const isToday = day.dateString === now.toDateString();
               const isSelected = selectedDate === day.dateString;
-              const bgColor = getDayBackground(day);
-              const showPie = shouldShowPie(day);
+              const { bgColor, segments } = getDayData(day);
+              const showPie = segments.length > 1;
 
               return (
                 <Pressable
@@ -251,7 +234,7 @@ export function FilterableCalendar({
                   ]}
                 >
                   {showPie ? (
-                    <SquarePieDay size={CELL_SIZE - 2} tracks={day.trackMinutes} />
+                    <SquarePieDay size={CELL_SIZE - 2} segments={segments} />
                   ) : null}
                   <ThemedText
                     style={[

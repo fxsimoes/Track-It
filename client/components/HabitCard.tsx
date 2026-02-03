@@ -8,10 +8,10 @@ import Animated, {
   WithSpringConfig,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { Dumbbell, Brain, Home, Flame, Play, Timer } from "lucide-react-native";
+import { Dumbbell, Brain, Home, Flame, Play, Timer, Heart, Check } from "lucide-react-native";
 
 import { ThemedText } from "@/components/ThemedText";
-import { Habit, TrackType } from "@/types/habit";
+import { Habit } from "@/types/habit";
 import { BorderRadius, Spacing, Colors } from "@/constants/theme";
 import { useThemeContext } from "@/context/ThemeContext";
 
@@ -22,8 +22,10 @@ interface HabitCardProps {
   habit: Habit;
   onPress: () => void;
   onCountdownPress?: (minutes: number) => void;
+  onBooleanComplete?: () => void;
   todaySessions?: number;
   todayMinutes?: number;
+  completedToday?: boolean;
 }
 
 const springConfig: WithSpringConfig = {
@@ -44,6 +46,8 @@ function getIcon(icon: string, size: number = 28) {
       return <Brain size={size} color={color} strokeWidth={2.5} />;
     case "home":
       return <Home size={size} color={color} strokeWidth={2.5} />;
+    case "heart":
+      return <Heart size={size} color={color} strokeWidth={2.5} />;
     default:
       return <Dumbbell size={size} color={color} strokeWidth={2.5} />;
   }
@@ -55,29 +59,24 @@ function getStreakColor(streak: number): string {
   return "#F59E0B";
 }
 
-function getTrackLabel(track: TrackType): string {
-  switch (track) {
-    case "physical":
-      return "Fitness";
-    case "flow":
-      return "Study/Work";
-    case "zen":
-      return "Chores";
-    default:
-      return "";
-  }
-}
-
 const QUICK_TIMERS = [5, 15, 25, 30, 45, 60];
 
-export function HabitCard({ habit, onPress, onCountdownPress, todaySessions = 0, todayMinutes = 0 }: HabitCardProps) {
+export function HabitCard({ 
+  habit, 
+  onPress, 
+  onCountdownPress, 
+  onBooleanComplete,
+  todaySessions = 0, 
+  todayMinutes = 0,
+  completedToday = false,
+}: HabitCardProps) {
   const [showTimerModal, setShowTimerModal] = useState(false);
   const [customMinutes, setCustomMinutes] = useState("");
   const scale = useSharedValue(1);
-  const { getTrackColors, useGradients } = useThemeContext();
+  const { getHabitGradient, useGradients, getHabitColor } = useThemeContext();
   
-  const colors = getTrackColors(habit.track);
-  const gradientColors = useGradients ? colors : [colors[1], colors[1]];
+  const gradient = getHabitGradient(habit.id);
+  const gradientColors = useGradients ? gradient : [gradient[1], gradient[1]];
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -117,6 +116,13 @@ export function HabitCard({ habit, onPress, onCountdownPress, todaySessions = 0,
     }
   };
 
+  const handleBooleanComplete = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    onBooleanComplete?.();
+  };
+
+  const isBoolean = habit.type === "boolean";
+
   return (
     <>
       <AnimatedPressable
@@ -135,7 +141,9 @@ export function HabitCard({ habit, onPress, onCountdownPress, todaySessions = 0,
             <View style={styles.iconContainer}>{getIcon(habit.icon)}</View>
             <View style={styles.titleContainer}>
               <ThemedText style={styles.name}>{habit.name}</ThemedText>
-              <ThemedText style={styles.trackLabel}>{getTrackLabel(habit.track)}</ThemedText>
+              <ThemedText style={styles.trackLabel}>
+                {isBoolean ? "Daily Check-in" : "Timed Session"}
+              </ThemedText>
             </View>
             
             {habit.streak > 0 ? (
@@ -151,34 +159,55 @@ export function HabitCard({ habit, onPress, onCountdownPress, todaySessions = 0,
           </View>
 
           <View style={styles.bottomRow}>
-            <View style={styles.statsContainer}>
-              <View style={styles.statItem}>
-                <ThemedText style={styles.statValue}>{todaySessions}</ThemedText>
-                <ThemedText style={styles.statLabel}>{todaySessions === 1 ? "Session" : "Sessions"}</ThemedText>
+            {isBoolean ? (
+              <View style={styles.statsContainer}>
+                <ThemedText style={styles.booleanStatus}>
+                  {completedToday ? "Done today!" : "Tap to complete"}
+                </ThemedText>
               </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <ThemedText style={styles.statValue}>{todayMinutes}</ThemedText>
-                <ThemedText style={styles.statLabel}>Minutes</ThemedText>
+            ) : (
+              <View style={styles.statsContainer}>
+                <View style={styles.statItem}>
+                  <ThemedText style={styles.statValue}>{todaySessions}</ThemedText>
+                  <ThemedText style={styles.statLabel}>{todaySessions === 1 ? "Session" : "Sessions"}</ThemedText>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statItem}>
+                  <ThemedText style={styles.statValue}>{todayMinutes}</ThemedText>
+                  <ThemedText style={styles.statLabel}>Minutes</ThemedText>
+                </View>
               </View>
-            </View>
+            )}
             
-            <View style={styles.buttonGroup}>
+            {isBoolean ? (
               <Pressable 
-                onPress={handleTimerPress}
-                style={styles.timerButton}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={handleBooleanComplete}
+                style={[
+                  styles.checkButton,
+                  completedToday && styles.checkButtonCompleted,
+                ]}
+                disabled={completedToday}
               >
-                <Timer size={18} color="#FFFFFF" strokeWidth={2.5} />
+                <Check size={24} color="#FFFFFF" strokeWidth={3} />
               </Pressable>
-              <Pressable 
-                onPress={handleStartPress}
-                style={styles.startButton}
-              >
-                <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
-                <ThemedText style={styles.startText}>START</ThemedText>
-              </Pressable>
-            </View>
+            ) : (
+              <View style={styles.buttonGroup}>
+                <Pressable 
+                  onPress={handleTimerPress}
+                  style={styles.timerButton}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Timer size={18} color="#FFFFFF" strokeWidth={2.5} />
+                </Pressable>
+                <Pressable 
+                  onPress={handleStartPress}
+                  style={styles.startButton}
+                >
+                  <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                  <ThemedText style={styles.startText}>START</ThemedText>
+                </Pressable>
+              </View>
+            )}
           </View>
         </LinearGradient>
       </AnimatedPressable>
@@ -201,7 +230,7 @@ export function HabitCard({ habit, onPress, onCountdownPress, todaySessions = 0,
               {QUICK_TIMERS.map((mins) => (
                 <Pressable
                   key={mins}
-                  style={[styles.quickTimerButton, { backgroundColor: colors[0] }]}
+                  style={[styles.quickTimerButton, { backgroundColor: gradient[0] }]}
                   onPress={() => handleQuickTimer(mins)}
                 >
                   <ThemedText style={styles.quickTimerText}>{mins}</ThemedText>
@@ -223,7 +252,7 @@ export function HabitCard({ habit, onPress, onCountdownPress, todaySessions = 0,
               <Pressable
                 style={[
                   styles.customStartButton,
-                  { backgroundColor: colors[1], opacity: customMinutes ? 1 : 0.5 }
+                  { backgroundColor: gradient[1], opacity: customMinutes ? 1 : 0.5 }
                 ]}
                 onPress={handleCustomTimer}
                 disabled={!customMinutes}
@@ -321,6 +350,11 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.3)",
     marginHorizontal: Spacing.md,
   },
+  booleanStatus: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "rgba(255, 255, 255, 0.9)",
+  },
   buttonGroup: {
     flexDirection: "row",
     alignItems: "center",
@@ -348,6 +382,17 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#FFFFFF",
     letterSpacing: 0.5,
+  },
+  checkButton: {
+    width: 56,
+    height: 56,
+    borderRadius: BorderRadius.full,
+    backgroundColor: "rgba(255, 255, 255, 0.25)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  checkButtonCompleted: {
+    backgroundColor: "#22C55E",
   },
   modalOverlay: {
     flex: 1,
